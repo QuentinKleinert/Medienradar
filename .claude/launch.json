@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "medienradar",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 5173
+    },
+    {
+      "name": "testserver",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["dev/testserver.mjs"],
+      "port": 54399
+    },
+    {
+      "name": "medienradar-test",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "--mode", "test", "--port", "5174", "--strictPort", "--host", "127.0.0.1"],
+      "port": 5174
+    }
+  ]
+}

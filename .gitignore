@@ -1,0 +1,15 @@
+node_modules
+dist
+*.tsbuildinfo
+.DS_Store
+.Rhistory
+
+# Zugänge und Schlüssel (nie hochladen)
+*.local
+.env*
+.vercel
+.claude/settings.local.json
+# nur Platzhalter für den lokalen Testserver, kein echter Schlüssel
+!.env.test
+# wird vom Testserver selbst angelegt
+dev/testkonten.json

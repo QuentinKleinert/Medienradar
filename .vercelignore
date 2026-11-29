@@ -1,0 +1,11 @@
+node_modules
+dist
+*.pdf
+.claude
+.DS_Store
+
+.env*
+.vercel
+supabase
+dev
+CLAUDE.md
