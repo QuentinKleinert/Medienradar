@@ -144,7 +144,7 @@ const fame = (w?: Work) => w?.fame ?? 0
 // anderen mit Pause (und Wiederholung), sonst gehen bei langen Listen Spiele verloren
 let gameLine: Promise<unknown> = Promise.resolve()
 const pause = (ms: number) => new Promise((x) => setTimeout(x, ms))
-function inLine<T>(run: () => Promise<T>): Promise<T> {
+export function inLine<T>(run: () => Promise<T>): Promise<T> {
   const job = gameLine.then(async () => {
     for (let i = 1; ; i++) {
       try {
@@ -198,7 +198,10 @@ function choices(list: Work[]): Work[] {
     .slice(0, 4)
 }
 
-export async function lookupBest(title: string, type: MediaType, year?: number): Promise<LookupResult | null> {
+// Einschätzung einer Trefferliste. `final` = nicht weitersuchen.
+// `partial`: lückenhafte Liste, nur genaue Treffer zählen.
+export function judge(list: Work[], title: string, year?: number, partial = false): { r: LookupResult; final: boolean } | null {
+  if (!list.length) return null
   const want = titleKey(title)
   const bare = noArticle(want)
   const words = bare.split(' ')
@@ -212,9 +215,58 @@ export async function lookupBest(title: string, type: MediaType, year?: number):
   const sequel = (w: Work) => !numbered && keysOf(w).some((k) => noArticle(k).startsWith(`${bare} `) && /^([2-9]|\d\d)\b/.test(noArticle(k).slice(bare.length + 1)))
   // „Kill Bill“ gibt es nur als Teil 1 und 2 → fragen
   const parted = (l: Work[]) => !numbered && l.some((w) => keysOf(w).some((k) => noArticle(k).startsWith(`${bare} 1`)))
+
+  // Genau so geschrieben geht vor „ohne Artikel gleich“ („Dark“ ≠ „The Dark“)
+  // und der Haupttitel vor Nebentiteln („Dragon Ball“ ≠ „Dragon Ball Z“)
+  const tiers = [
+    (w: Work) => mainKeys(w).includes(want),
+    (w: Work) => keysOf(w).includes(want),
+    (w: Work) => keysOf(w).some((k) => noArticle(k) === bare),
+  ].map((ok) => list.filter(ok))
+  // Mit Jahr: die Stufe nehmen, in der das Jahr passt
+  const exact = (year ? tiers.find((l) => l.some(inYear)) : undefined) ?? tiers.find((l) => l.length) ?? []
+  const rest = list.filter((w) => !exact.includes(w))
+  const starts = rest.filter(begins)
+  // „alle Wörter kommen vor“ zählt nur ohne Nummer („Harry Potter 1“ ist nicht „… Teil 1“)
+  const near = (starts.length ? starts : words.length > 1 && !numbered ? rest.filter(holds) : []).sort(byFame)
+  const leads = near.filter((w) => !sequel(w))
+  if (leads.length) near.sort((a, b) => Number(sequel(a)) - Number(sequel(b)) || byFame(a, b))
+
+  if (exact.length) {
+    const sameYear = year ? exact.filter((w) => w.year === year) : []
+    const matchYear = sameYear.length ? sameYear : exact.filter(inYear)
+    const pool = (matchYear.length ? matchYear : exact).sort(byFame)
+    // „Die Eiskönigin“ heißt genau nur ein unbekannter Film – gemeint ist der
+    // berühmte „Die Eiskönigin – Völlig unverfroren“
+    if (!year && near[0] && fame(near[0]) >= 4 && fame(near[0]) - fame(pool[0]) >= 3)
+      return { r: { work: near[0], sure: clear(leads) && !parted(near), why: 'mehrere passende Titel', options: choices([...near, ...pool]) }, final: true }
+    if (year && !matchYear.length) return { r: { work: pool[0]!, sure: false, why: `kein Treffer aus ${year}`, options: choices(pool) }, final: true }
+    // Titel und Jahr genau: eine Stufe bekannter reicht
+    return { r: { work: pool[0]!, sure: clear(pool, sameYear.length ? 1 : 2), why: 'mehrere mit diesem Titel', options: choices(pool) }, final: true }
+  }
+
+  if (partial) return null
+  if (near.length) {
+    const pool = near.filter(inYear).length ? near.filter(inYear) : near
+    const top = pool[0]!
+    // Nur ein bekannter passender Titel („Der Marsianer“ → „… Rettet Mark Watney“)
+    // oder der erste Teil, von dem die anderen Fortsetzungen sind („Code Geass“)
+    const firstOfSeries =
+      fame(top) >= 3 && pool.every((w) => w === top || keysOf(w).some((k) => keysOf(top).some((t) => k.startsWith(`${t} `))))
+    const sure = fame(top) >= 3 && bare.length >= 4 && inYear(top) && !parted(pool) && (clear(pool.filter((w) => !sequel(w))) || firstOfSeries)
+    return { r: { work: top, sure, why: 'Titel passt nicht genau', options: choices(pool) }, final: sure }
+  }
+  // Einziger Fund zu einem mehrteiligen Titel und bekannt: anderer Name in der
+  // Quelle („Star Wars: Episode IV …“ → „Krieg der Sterne“)
+  const known = list.filter(inYear).sort(byFame)
+  if (list.length === 1 && known.length === 1 && words.length >= 3 && fame(known[0]) >= 4)
+    return { r: { work: known[0]!, sure: true, options: known }, final: true }
+  return { r: { work: (known[0] ?? list[0])!, sure: false, why: 'Titel passt nicht genau', options: choices(known.length ? known : list) }, final: false }
+}
+
+export async function lookupBest(title: string, type: MediaType, year?: number): Promise<LookupResult | null> {
   let fallback: LookupResult | null = null
   let failed = false
-
   for (const [i, run] of runsFor(title, type).entries()) {
     let list: Work[]
     try {
@@ -223,57 +275,12 @@ export async function lookupBest(title: string, type: MediaType, year?: number):
       failed = true // Quelle nicht erreichbar → nächste
       continue
     }
-    if (!list.length) continue
-    // Genau so geschrieben geht vor „ohne Artikel gleich“ („Dark“ ≠ „The Dark“)
-    // und der Haupttitel vor Nebentiteln („Dragon Ball“ ≠ „Dragon Ball Z“)
-    const exact =
-      [
-        (w: Work) => mainKeys(w).includes(want),
-        (w: Work) => keysOf(w).includes(want),
-        (w: Work) => keysOf(w).some((k) => noArticle(k) === bare),
-      ]
-        .map((ok) => list.filter(ok))
-        .find((l) => l.length) ?? []
-    const rest = list.filter((w) => !exact.includes(w))
-    const starts = rest.filter(begins)
-    // „alle Wörter kommen vor“ zählt nur ohne Nummer („Harry Potter 1“ ist nicht „… Teil 1“)
-    const near = (starts.length ? starts : words.length > 1 && !numbered ? rest.filter(holds) : []).sort(byFame)
-    const leads = near.filter((w) => !sequel(w))
-    if (leads.length) near.sort((a, b) => Number(sequel(a)) - Number(sequel(b)) || byFame(a, b))
-
-    if (exact.length) {
-      const matchYear = exact.filter(inYear)
-      const pool = (matchYear.length ? matchYear : exact).sort(byFame)
-      // „Die Eiskönigin“ heißt genau nur ein unbekannter Film – gemeint ist der
-      // berühmte „Die Eiskönigin – Völlig unverfroren“
-      if (!year && near[0] && fame(near[0]) >= 4 && fame(near[0]) - fame(pool[0]) >= 3)
-        return { work: near[0], sure: clear(leads) && !parted(near), why: 'mehrere passende Titel', options: choices([...near, ...pool]) }
-      if (year && !matchYear.length) return { work: pool[0]!, sure: false, why: `kein Treffer aus ${year}`, options: choices(pool) }
-      return { work: pool[0]!, sure: clear(pool), why: 'mehrere mit diesem Titel', options: choices(pool) }
-    }
-
     // Die Beliebtheitsliste ist lückenhaft („Dragon Ball“ fehlt, „… Z“ nicht):
     // dort zählen nur genaue Treffer
-    if (type === 'anime' && i === 0) continue
-    if (near.length) {
-      const pool = near.filter(inYear).length ? near.filter(inYear) : near
-      const top = pool[0]!
-      // Nur ein bekannter passender Titel („Der Marsianer“ → „… Rettet Mark Watney“)
-      // oder der erste Teil, von dem die anderen Fortsetzungen sind („Code Geass“)
-      const firstOfSeries =
-        fame(top) >= 3 && pool.every((w) => w === top || keysOf(w).some((k) => keysOf(top).some((t) => k.startsWith(`${t} `))))
-      const sure = fame(top) >= 3 && bare.length >= 4 && inYear(top) && !parted(pool) && (clear(pool.filter((w) => !sequel(w))) || firstOfSeries)
-      const r = { work: top, sure, why: 'Titel passt nicht genau', options: choices(pool) }
-      if (sure) return r
-      fallback ??= r
-      continue
-    }
-    // Einziger Fund zu einem mehrteiligen Titel und bekannt: anderer Name in der
-    // Quelle („Star Wars: Episode IV …“ → „Krieg der Sterne“)
-    const known = list.filter(inYear).sort(byFame)
-    if (list.length === 1 && known.length === 1 && words.length >= 3 && fame(known[0]) >= 4)
-      return { work: known[0]!, sure: true, options: known }
-    fallback ??= { work: (known[0] ?? list[0])!, sure: false, why: 'Titel passt nicht genau', options: choices(known.length ? known : list) }
+    const j = judge(list, title, year, type === 'anime' && i === 0)
+    if (!j) continue
+    if (j.final) return j.r
+    fallback ??= j.r
   }
   // „Nicht gefunden“ und „nicht erreichbar“ auseinanderhalten
   if (!fallback && failed) throw new Error('unreachable')

@@ -264,7 +264,7 @@ createServer(async (req, res) => {
     const r = T.public_profiles.find((x) => x.token === q.get('t'))
     return r ? send(200, r.data.text, { 'Content-Type': 'text/plain; charset=utf-8' }) : send(404, { error: 'nicht gefunden' })
   }
-  if (p === '/functions/v1/media-proxy') {
+  if (p === '/functions/v1/media-proxy' || p === '/functions/v1/import-lookup') {
     try {
       const r = await fetch(LIVE + p, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: ANON, Authorization: `Bearer ${ANON}` }, body: raw })
       return send(r.status, await r.json())

@@ -25,8 +25,8 @@ import { deleteBackup, listBackups, readBackup, type BackupMeta } from '../lib/b
 import { exportAllJSON, useStore, useToasts } from '../lib/store'
 import { applyTitlePreference } from '../lib/titles'
 import { fetchAuthSettings } from '../lib/supabase'
-import { mapStatus, matchRows, parseImportText } from '../lib/importer'
-import type { ImportRow, SpoilerMode, Work } from '../lib/types'
+import { undoImport } from '../lib/importRun'
+import type { SpoilerMode } from '../lib/types'
 import { download, formatDateTime, todayISO, uid } from '../lib/utils'
 import { Empty, Icon, Modal, Switch } from '../components/ui'
 
@@ -246,7 +246,7 @@ function DataTab() {
   const push = useToasts((s) => s.push)
   const importReports = useStore((s) => s.importReports)
   const importAll = useStore((s) => s.importAll)
-  const [showImport, setShowImport] = useState(false)
+  const entries = useStore((s) => s.entries)
   const [restoreText, setRestoreText] = useState('')
 
   return (
@@ -255,24 +255,38 @@ function DataTab() {
         <div className="card">
           <h3 style={{ marginBottom: 6 }}>Listen importieren</h3>
           <p className="faint" style={{ marginBottom: 12 }}>
-            Eingefügter Text, CSV (Titel;Status;Fortschritt) oder JSON. Mit Vorschau,
-            Katalog-Abgleich und Bericht – unsichere Zuordnungen werden nie
-            stillschweigend übernommen, und der Import ist rückgängig machbar.
+            Eigene Listen (Apple Notes, Notion, PDF, Word, Excel, CSV …) oder der Export von IMDb,
+            Letterboxd, MyAnimeList, AniList, Trakt, Goodreads und weiteren. Unklares wird nie
+            stillschweigend übernommen, und jeder Import lässt sich zurücknehmen.
           </p>
-          <button className="btn primary" onClick={() => setShowImport(true)}>
-            <Icon name="upload" size={14} /> Import starten
-          </button>
+          <Link className="btn primary" to="/import">
+            <Icon name="upload" size={14} /> Importieren
+          </Link>
           {importReports.length > 0 && (
             <>
               <hr className="divider" />
               <h3 style={{ marginBottom: 8 }}>Bisherige Importberichte</h3>
               {importReports.map((r, i) => (
                 <div key={i} className="row between" style={{ padding: '5px 0', fontSize: 13 }}>
-                  <span className="faint">{formatDateTime(r.date)}</span>
+                  <span className="faint">
+                    {formatDateTime(r.date)}
+                    {r.source ? ` · ${r.source}` : ''}
+                  </span>
                   <span>
                     <span className="badge green">{r.taken} übernommen</span>{' '}
                     <span className="badge neutral">{r.skipped} übersprungen</span>{' '}
                     <span className="badge amber">{r.open} offen</span>
+                    {r.added?.some((id) => entries[id]) && (
+                      <button
+                        className="btn xs ghost"
+                        onClick={() => {
+                          const ids = r.added!.filter((id) => entries[id])
+                          if (window.confirm(`Diesen Import zurücknehmen? ${ids.length} ${ids.length === 1 ? 'Werk wird' : 'Werke werden'} wieder entfernt (auch, was du daran inzwischen geändert hast).`)) undoImport(ids)
+                        }}
+                      >
+                        <Icon name="undo" size={11} /> Zurücknehmen
+                      </button>
+                    )}
                   </span>
                 </div>
               ))}
@@ -322,150 +336,7 @@ function DataTab() {
 
       <DangerZone />
 
-      {showImport && <ImportWizard onClose={() => setShowImport(false)} />}
     </div>
-  )
-}
-
-function ImportWizard({ onClose }: { onClose: () => void }) {
-  const works = useStore((s) => s.works)
-  const entries = useStore((s) => s.entries)
-  const addToLibrary = useStore((s) => s.addToLibrary)
-  const updateEntry = useStore((s) => s.updateEntry)
-  const addImportReport = useStore((s) => s.addImportReport)
-  const push = useToasts((s) => s.push)
-  const [text, setText] = useState('')
-  const [rows, setRows] = useState<ImportRow[] | null>(null)
-
-  function preview() {
-    const parsed = parseImportText(text)
-    if (!parsed.length) {
-      push('Keine Einträge erkannt – Format prüfen')
-      return
-    }
-    setRows(matchRows(parsed, works))
-  }
-
-  function setDecision(i: number, decision: ImportRow['decision']) {
-    setRows((r) => r!.map((row, j) => (j === i ? { ...row, decision } : row)))
-  }
-
-  function run() {
-    if (!rows) return
-    let taken = 0
-    let skipped = 0
-    let open = 0
-    for (const row of rows) {
-      if (row.decision === 'ueberspringen') {
-        skipped++
-        continue
-      }
-      if (row.decision === 'offen') {
-        open++
-        continue
-      }
-      const status = mapStatus(row.status)
-      if (row.match) {
-        if (!entries[row.match.workId]) {
-          addToLibrary(works[row.match.workId]!, status)
-        } else {
-          updateEntry(row.match.workId, { status })
-        }
-      } else {
-        const work: Work = {
-          id: uid('w_'),
-          type: 'serie',
-          title: row.title,
-          genres: [],
-          external: { source: 'manuell', attribution: 'Importiert (privat)' },
-        }
-        addToLibrary(work, status)
-      }
-      taken++
-    }
-    addImportReport({ date: new Date().toISOString(), taken, skipped, open })
-    push(`Import abgeschlossen: ${taken} übernommen, ${skipped} übersprungen, ${open} offen`, true)
-    onClose()
-  }
-
-  return (
-    <Modal title="Listen importieren" onClose={onClose} wide>
-      {!rows ? (
-        <div className="stack">
-          <p className="muted">
-            Einfügen: eine Zeile pro Titel („Titel – Status“), CSV mit Kopfzeile
-            (Titel;Status;Fortschritt) oder ein JSON-Array mit title/status.
-          </p>
-          <textarea
-            className="textarea"
-            style={{ minHeight: 180 }}
-            placeholder={'Frieren – aktiv\nVinland Saga – abgeschlossen\nBaldur’s Gate 3 – geplant'}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            autoFocus
-          />
-          <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <button className="btn primary" onClick={preview} disabled={!text.trim()}>
-              Vorschau anzeigen
-            </button>
-          </div>
-        </div>
-      ) : (
-        <>
-          <p className="muted" style={{ marginBottom: 12 }}>
-            {rows.length} Einträge erkannt. Unsichere Zuordnungen stehen auf „offen“ und
-            werden nicht automatisch übernommen – entscheide selbst.
-          </p>
-          <div style={{ maxHeight: 380, overflowY: 'auto' }}>
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>Titel</th>
-                  <th>Status</th>
-                  <th>Katalogtreffer</th>
-                  <th>Entscheidung</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, i) => (
-                  <tr key={i}>
-                    <td><strong>{row.title}</strong></td>
-                    <td>{mapStatus(row.status)}</td>
-                    <td>
-                      {row.match ? (
-                        <span className={`badge ${row.match.confidence === 'sicher' ? 'green' : 'amber'}`}>
-                          {row.match.title} ({row.match.confidence})
-                        </span>
-                      ) : (
-                        <span className="badge neutral">neu (manuell, privat)</span>
-                      )}
-                    </td>
-                    <td>
-                      <select
-                        className="select"
-                        style={{ padding: '4px 26px 4px 8px', fontSize: 12.5 }}
-                        value={row.decision}
-                        onChange={(e) => setDecision(i, e.target.value as ImportRow['decision'])}
-                      >
-                        <option value="uebernehmen">Übernehmen</option>
-                        <option value="ueberspringen">Überspringen</option>
-                        <option value="offen">Offen lassen</option>
-                      </select>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="row" style={{ justifyContent: 'space-between', marginTop: 14 }}>
-            <button className="btn ghost" onClick={() => setRows(null)}>← Zurück</button>
-            <button className="btn primary" onClick={run}>
-              <Icon name="check" size={14} /> Import ausführen
-            </button>
-          </div>
-        </>
-      )}
-    </Modal>
   )
 }
 

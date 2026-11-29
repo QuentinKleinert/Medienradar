@@ -685,3 +685,98 @@ export async function browseAniList(
     hasMore: data.Page.pageInfo.hasNextPage,
   }
 }
+
+// ─── Import ───────────────────────────────────────────────────────────────
+
+// AniList erlaubt nur etwa 30 Anfragen je Minute – geduldig wiederholen
+async function gqlPatient<T>(query: string, variables: Record<string, unknown>, onWait?: () => void): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await gql<T>(query, variables)
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : ''
+      // Bei „zu viele Anfragen“ fehlen manchmal die Freigabe-Kopfzeilen → Netzwerkfehler
+      if (i >= 4 || !/too many|429|failed to fetch|load failed|network/i.test(msg)) throw e
+      onWait?.()
+      await new Promise((r) => setTimeout(r, 20000))
+    }
+  }
+}
+
+export interface AniNode {
+  id: number
+  idMal?: number
+  format?: string
+  episodes?: number
+  status?: string
+  start: string // JJJJMMTT zum Sortieren
+  title: string
+  work: Work
+  links: { id: number; format?: string }[] // Vorgänger und Fortsetzungen
+}
+
+type BatchMedia = AniMedia & {
+  idMal?: number | null
+  startDate?: { year?: number; month?: number; day?: number }
+  relations?: { edges: { relationType: string; node: { id: number; type: string; format?: string } }[] }
+}
+
+const BATCH_QUERY = `query ($ids: [Int], $mal: [Int], $type: MediaType) {
+  Page(perPage: 50) {
+    media(id_in: $ids, idMal_in: $mal, type: $type) {
+      idMal ${MEDIA_FIELDS.replace('startDate { year }', 'startDate { year month day }')}
+      relations { edges { relationType node { id type format } } }
+    }
+  }
+}`
+
+// Bis zu 50 Werke auf einmal über die AniList- oder MyAnimeList-Nummer
+export async function fetchAniListBatch(q: { ids?: number[]; mal?: number[] }, type: 'ANIME' | 'MANGA', onWait?: () => void): Promise<AniNode[]> {
+  const data = await gqlPatient<{ Page: { media: BatchMedia[] } }>(BATCH_QUERY, { ids: q.ids, mal: q.mal, type }, onWait)
+  return data.Page.media.map((m) => ({
+    id: m.id,
+    idMal: m.idMal ?? undefined,
+    format: m.format,
+    episodes: m.episodes ?? undefined,
+    status: m.status,
+    start: `${m.startDate?.year ?? 9999}${String(m.startDate?.month ?? 99).padStart(2, '0')}${String(m.startDate?.day ?? 99).padStart(2, '0')}`,
+    title: m.title.english || m.title.romaji || 'Unbekannt',
+    work: mapMedia(m, type),
+    links: (m.relations?.edges ?? [])
+      .filter((e) => (e.relationType === 'PREQUEL' || e.relationType === 'SEQUEL') && e.node.type === type)
+      .map((e) => ({ id: e.node.id, format: e.node.format })),
+  }))
+}
+
+// Mehrere Titel in einer Anfrage suchen (je 5)
+export async function searchAniListMany(titles: string[], type: 'ANIME' | 'MANGA', onWait?: () => void): Promise<Work[][]> {
+  const vars = Object.fromEntries(titles.map((t, i) => [`q${i}`, t]))
+  const query = `query (${titles.map((_, i) => `$q${i}: String`).join(', ')}) {
+    ${titles.map((_, i) => `a${i}: Page(perPage: 6) { media(search: $q${i}, type: ${type}, isAdult: false, sort: [SEARCH_MATCH]) { ${MEDIA_FIELDS} } }`).join('\n')}
+  }`
+  const data = await gqlPatient<Record<string, { media: AniMedia[] }>>(query, vars, onWait)
+  return titles.map((_, i) => (data[`a${i}`]?.media ?? []).map((m) => mapMedia(m, type)))
+}
+
+const USER_QUERY = `query ($n: String, $t: MediaType) {
+  MediaListCollection(userName: $n, type: $t) {
+    lists { isCustomList entries {
+      status score(format: POINT_10_DECIMAL) progress progressVolumes notes
+      startedAt { year month day } completedAt { year month day }
+      media { id idMal type format title { romaji english } }
+    } }
+  }
+}`
+
+// Öffentliche Listen eines AniList-Nutzers
+export async function fetchAniListUser(name: string): Promise<{ anime: unknown; manga: unknown }> {
+  const one = (t: string) => gqlPatient<{ MediaListCollection: unknown }>(USER_QUERY, { n: name, t }).then((d) => d.MediaListCollection)
+  try {
+    return { anime: await one('ANIME'), manga: await one('MANGA') }
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : ''
+    if (/not found/i.test(msg)) throw new Error(`Bei AniList gibt es niemanden namens „${name}“.`)
+    if (/private/i.test(msg)) throw new Error('Diese AniList-Liste ist privat. Stell sie dort kurz auf öffentlich.')
+    throw new Error('AniList antwortet gerade nicht – bitte später noch einmal.')
+  }
+}

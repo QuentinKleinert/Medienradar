@@ -405,7 +405,8 @@ export function buildProfileSnapshot(audience: ProfileAudience = 'link'): Profil
                 status:
                   e.statusAt ??
                   (e.status === 'abgeschlossen' ? e.endDate : e.status === 'aktiv' ? e.startDate : undefined) ??
-                  e.addedAt?.slice(0, 10),
+                  // aus einem Import: erst wieder melden, wenn sich etwas ändert
+                  (e.quiet ? undefined : e.addedAt?.slice(0, 10)),
                 rated: e.rating != null ? e.ratedAt : undefined,
                 seen: progress && e.status === 'aktiv' ? e.lastActivity : undefined,
               }

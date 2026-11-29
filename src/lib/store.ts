@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { holdSaving, packedStorage, releaseSaving } from './storage'
 import type {
   ApiConfig,
   Collection,
@@ -133,6 +134,8 @@ export interface DataState {
   // Werke & Bibliothek
   upsertWork: (work: Work, episodes?: Episode[]) => string
   addToLibrary: (work: Work, status: EntryStatus, episodes?: Episode[]) => string
+  // Aus einem Import: ohne „heute geändert“, damit Freunde nicht überflutet werden
+  importEntry: (work: Work, status: EntryStatus, patch: Partial<LibraryEntry>, episodes?: Episode[]) => { id: string; added: boolean }
   updateEntry: (workId: string, patch: Partial<LibraryEntry>, label?: string) => void
   updateWork: (workId: string, patch: Partial<Work>) => void
   // Viele Werke auf einmal ändern (z. B. alle Titel auf Englisch umstellen)
@@ -218,7 +221,22 @@ export interface DataState {
   importAll: (json: string) => { ok: boolean; message: string }
 }
 
+// Viele Änderungen hintereinander (Import): ein Rückgängig-Schritt, einmal speichern
+let undoHeld = 0
+export function runBulk<T>(label: string | null, fn: () => T): T {
+  if (label) snapshot(label, useStore.getState())
+  undoHeld++
+  holdSaving()
+  try {
+    return fn()
+  } finally {
+    undoHeld--
+    releaseSaving()
+  }
+}
+
 function snapshot(label: string, s: DataState) {
+  if (undoHeld) return
   undoStack.push({
     label,
     data: JSON.parse(
@@ -361,6 +379,17 @@ export const useStore = create<DataState>()(
         if (status === 'abgeschlossen') entry = withAllSeen(s.works[workId], entry)
         set({ entries: { ...s.entries, [workId]: entry }, undoCount: undoStack.length })
         return workId
+      },
+
+      importEntry: (work, status, patch, episodes) => {
+        snapshot('Import', get())
+        const id = get().upsertWork(work, episodes)
+        const s = get()
+        if (s.entries[id]) return { id, added: false }
+        let entry: LibraryEntry = { ...newEntry(id, status), lastActivity: patch.endDate ?? patch.startDate, statusAt: undefined, quiet: true, ...patch }
+        if (status === 'abgeschlossen' && !patch.episodesSeen) entry = withAllSeen(s.works[id], entry)
+        set({ entries: { ...s.entries, [id]: entry }, undoCount: undoStack.length })
+        return { id, added: true }
       },
 
       updateEntry: (workId, patch, label) => {
@@ -996,6 +1025,7 @@ export const useStore = create<DataState>()(
     {
       name: 'medienradar-v1',
       version: 3,
+      storage: createJSONStorage(() => packedStorage),
       // v1 → v2: Kalender entfernt; News-Abos, RSS-Quellen, API-Konfiguration neu
       migrate: (persisted) => {
         const p = (persisted ?? {}) as Record<string, unknown>

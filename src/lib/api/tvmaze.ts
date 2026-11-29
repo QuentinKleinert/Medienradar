@@ -147,3 +147,13 @@ export async function trendingShows(limit = 18): Promise<Work[]> {
     .slice(0, limit)
     .map(mapShow)
 }
+
+// Serie über die IMDb- oder TVDB-Nummer (Import)
+export async function lookupShow(ids: { imdb?: string; tvdb?: string }): Promise<Work | null> {
+  const q = ids.imdb ? `imdb=${ids.imdb}` : ids.tvdb ? `thetvdb=${ids.tvdb}` : ''
+  if (!q) return null
+  const res = await fetch(`${BASE}/lookup/shows?${q}`)
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`TVmaze-Fehler (${res.status})`)
+  return mapShow((await res.json()) as TvmazeShow)
+}

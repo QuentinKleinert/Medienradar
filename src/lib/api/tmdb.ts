@@ -24,7 +24,7 @@ const GENRES: Record<number, string> = {
   10768: 'War & Politics',
 }
 
-interface TmdbResult {
+export interface TmdbResult {
   id: number
   media_type: 'movie' | 'tv' | 'person'
   title?: string
@@ -40,7 +40,7 @@ interface TmdbResult {
   vote_count?: number
 }
 
-function mapResults(results: TmdbResult[], limit: number): Work[] {
+export function mapResults(results: TmdbResult[], limit: number): Work[] {
   return results
     .filter((r) => r.media_type === 'movie' || r.media_type === 'tv')
     .slice(0, limit)

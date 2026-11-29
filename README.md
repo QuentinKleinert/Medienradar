@@ -500,6 +500,27 @@ Open Library, Wikidata, E-Mail/Passwort-Login.
     Prüfen im Feld. Die Aufnahme wird nur durchgereicht, nicht gespeichert.
   - Braucht ein Konto; Tageslimit 40 KI-Anfragen je Konto (eine Aufnahme = 1, jeder
     Listen-Abschnitt = 1).
+- **Importieren** (`src/pages/ImportPage.tsx`, erreichbar über die Bibliothek und
+  Einstellungen → Import & Export) – eigene Listen und Daten anderer Dienste übernehmen:
+  - *Lesen* (`importFiles.ts`, `importParse.ts`, alles im Browser, ohne KI): eingefügter Text,
+    Markdown, PDF, Word, Excel, CSV, HTML, JSON, XML, ZIP/GZ. Erkennt Überschriften
+    („Filme“, „Geplant“), Jahre, Bewertungen (8/10, ★★★★, 85 von 100), Häkchen, Status,
+    Staffeln, Folgen, Daten. Fertige Formate: IMDb, Letterboxd, MyAnimeList (auch
+    Kitsu/Anime-Planet), AniList (per Nutzername), Trakt, Goodreads, StoryGraph, Backloggd
+    (über die Erweiterung „Backloggd Plus“), HowLongToBeat, Grouvee, Simkl, TMDB, Netflix,
+    TV Time. Anleitungen je Anbieter: `importGuides.ts`. Beispieldateien: `dev/import-beispiele`.
+  - *Finden* (`importResolve.ts`, Server-Funktion `import-lookup`): über die Nummern der
+    Anbieter und Sammelabfragen (1000 Filme in Sekunden, Serien etwa zwei je Sekunde).
+    Staffeln eines Anime werden über AniList zu einer Serie gebündelt – mit Folgen, Bewertung
+    und Umfang je Staffel. Unklares wird gezeigt und nie stillschweigend eingetragen.
+  - *KI nur auf Wunsch*: Fließtext lesen (etwa eine Anfrage je 600 Zeichen) oder unklare Titel
+    zuordnen (50 je Anfrage); das Ergebnis steht zum Gegenprüfen in einem eigenen Abschnitt.
+  - *Eintragen* (`importRun.ts`): in einem Rutsch, ein Rückgängig-Schritt, Vorhandenes wird
+    höchstens ergänzt. Folgenlisten der Serien laden danach langsam im Hintergrund (auch nach
+    einem Neustart). Jeder Import lässt sich später unter Einstellungen zurücknehmen. Importe
+    erscheinen nicht unter „Neues von Freunden“.
+- **Speicher** (`src/lib/storage.ts`) – Ab etwa 1,5 Millionen Zeichen wird die Bibliothek im
+  Browser gepackt abgelegt (rund ein Zehntel der Größe).
 - **Alles für meine KI** (`src/lib/aiExport.ts`, unter „Mein Profil“) – Die ganze
   Bibliothek als Text zum Einfügen in ChatGPT, Claude oder Gemini – nur für dich,
   unabhängig von den Freigaben, wird nirgends hochgeladen. Je Werk: Status, Bewertung,

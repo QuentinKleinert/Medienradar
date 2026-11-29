@@ -28,7 +28,7 @@ export async function fetchProxyStatus(): Promise<ProxyStatus | null> {
   return data ?? null
 }
 
-interface IgdbGame {
+export interface IgdbGame {
   id: number
   name: string
   first_release_date?: number
@@ -39,13 +39,15 @@ interface IgdbGame {
   url?: string
   involved_companies?: { company?: { name?: string }; developer?: boolean }[]
   total_rating_count?: number
+  alternative_names?: { name: string }[]
 }
 
-function mapGame(g: IgdbGame): Work {
+export function mapGame(g: IgdbGame): Work {
   return {
     id: uid('w_'),
     type: 'spiel' as const,
     title: g.name,
+    altTitles: g.alternative_names?.length ? g.alternative_names.map((a) => a.name).slice(0, 6) : undefined,
     year: g.first_release_date
       ? new Date(g.first_release_date * 1000).getFullYear()
       : undefined,

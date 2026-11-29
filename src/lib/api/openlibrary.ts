@@ -82,3 +82,28 @@ export async function browseOpenLibrary(
   const docs = data.docs ?? []
   return { works: docs.filter((d) => d.cover_i).map(mapDoc), hasMore: docs.length === 50 && page * 50 < (data.numFound ?? 0) }
 }
+
+// Bücher über ISBN (Import, bis 20 auf einmal)
+export async function booksByIsbn(isbns: string[]): Promise<Map<string, Work>> {
+  const out = new Map<string, Work>()
+  if (!isbns.length) return out
+  const params = new URLSearchParams({
+    q: `isbn:(${isbns.join(' OR ')})`,
+    fields: 'key,title,first_publish_year,author_name,cover_i,subject,isbn',
+    limit: '60',
+  })
+  const res = await fetch(`https://openlibrary.org/search.json?${params}`)
+  if (!res.ok) throw new Error(`Open-Library-Fehler (${res.status})`)
+  const data: { docs?: (OLDoc & { isbn?: string[] })[] } = await res.json()
+  for (const d of data.docs ?? []) for (const i of d.isbn ?? []) if (isbns.includes(i) && !out.has(i)) out.set(i, mapDoc(d))
+  return out
+}
+
+export async function searchBookBy(title: string, author?: string): Promise<Work[]> {
+  const params = new URLSearchParams({ title, limit: '8', fields: 'key,title,first_publish_year,author_name,cover_i,subject' })
+  if (author) params.set('author', author)
+  const res = await fetch(`https://openlibrary.org/search.json?${params}`)
+  if (!res.ok) throw new Error(`Open-Library-Fehler (${res.status})`)
+  const data: { docs?: OLDoc[] } = await res.json()
+  return (data.docs ?? []).map(mapDoc)
+}

@@ -1318,3 +1318,35 @@ button.badge.rating-jump:hover { filter: brightness(1.15); }
 .ai-card.compact { padding: 7px 8px; }
 .ai-card.fehlt { border-color: var(--amber); }
 .ai-fab .spinner { width: 16px; height: 16px; }
+
+/* ─── Importieren ─────────────────────────────────────────────────────── */
+.import-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.import-note.warn { border-color: rgba(245, 185, 80, 0.45); color: var(--amber); }
+.import-drop { border-style: dashed; }
+.import-drop.on { border-color: var(--accent); background: var(--accent-soft); }
+@media (hover: none) { .import-drop-hint { display: none; } }
+.import-providers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px; align-items: start; }
+.import-provider { padding: 0; }
+.import-provider-head {
+  display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; padding: 12px 14px;
+  background: none; border: 0; color: var(--text); font: inherit; cursor: pointer;
+}
+.import-provider-head .faint { font-size: 12.5px; }
+.import-provider-head > :last-child { margin-left: auto; font-size: 10px; }
+.import-steps { padding: 0 14px 14px; font-size: 13.5px; }
+.import-steps ol { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 5px; }
+.import-steps p { margin-bottom: 8px; font-size: 12.5px; }
+.import-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.import-rows { display: grid; }
+.import-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-top: 1px solid var(--line); min-width: 0; }
+.import-row:first-child { border-top: 0; }
+.import-row.check { align-items: flex-start; }
+.import-row.pick { cursor: pointer; }
+.import-row.pick input { width: 17px; height: 17px; flex-shrink: 0; accent-color: var(--accent); }
+.import-row.off { opacity: 0.5; }
+.import-title { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.import-meta { font-size: 12.5px; overflow-wrap: anywhere; }
+.import-group { display: flex; gap: 8px; width: 100%; text-align: left; background: none; border: 0; padding: 0; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+.import-ignored { margin: 10px 0 0; padding-left: 18px; font-size: 12.5px; display: grid; gap: 4px; }
+.import-sticky { position: sticky; top: 10px; z-index: 5; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+@media (max-width: 860px) { .import-sticky { position: static; box-shadow: none; } }

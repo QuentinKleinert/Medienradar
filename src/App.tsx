@@ -1,9 +1,11 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import { initAuth } from './lib/auth'
 import { initFriendSync } from './lib/friends'
-import { useStore } from './lib/store'
+import { resumeQueue } from './lib/importRun'
+import { onStorageFull } from './lib/storage'
+import { useStore, useToasts } from './lib/store'
 import { initProfileSync } from './lib/sharing'
 import Dashboard from './pages/Dashboard'
 import FriendProfile, { AccountFriendProfile } from './pages/FriendProfile'
@@ -24,6 +26,9 @@ import PublicProfile from './pages/PublicProfile'
 import Settings from './pages/Settings'
 import SharedCollection from './pages/SharedCollection'
 
+// Nur bei Bedarf laden (Dateileser)
+const ImportPage = lazy(() => import('./pages/ImportPage'))
+
 export default function App() {
   useEffect(() => {
     initAuth()
@@ -31,6 +36,14 @@ export default function App() {
     initFriendSync()
     // Alte Umfänge, die nur noch nicht erschienene Staffeln ausschließen, aufheben
     useStore.getState().normalizeScopes()
+    // Nach einem Import fehlende Folgenlisten weiterladen
+    resumeQueue()
+    let told = 0
+    onStorageFull(() => {
+      if (Date.now() - told < 120000) return
+      told = Date.now()
+      useToasts.getState().push('Der Speicher dieses Browsers ist voll – melde dich an, damit nichts verloren geht, oder entferne Einträge')
+    })
   }, [])
 
   return (
@@ -57,6 +70,14 @@ export default function App() {
           <Route path="/statistik" element={<Stats />} />
           <Route path="/profil" element={<ProfilePreview />} />
           <Route path="/einstellungen" element={<Settings />} />
+          <Route
+            path="/import"
+            element={
+              <Suspense fallback={<p className="muted">Lädt …</p>}>
+                <ImportPage />
+              </Suspense>
+            }
+          />
           {/* Fängt u. a. den OAuth-Rücksprung (#access_token=…) ab */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

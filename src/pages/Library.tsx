@@ -235,9 +235,14 @@ export default function Library() {
             {filtered.length !== topLevelCount && ` · ${filtered.length} angezeigt`}
           </p>
         </div>
-        <Link className="btn primary" to="/suche">
-          <Icon name="search" size={15} /> Werk suchen
-        </Link>
+        <span className="row" style={{ gap: 8 }}>
+          <Link className="btn" to="/import" title="Listen aus Notizen, Dateien oder anderen Diensten übernehmen">
+            <Icon name="upload" size={15} /> Importieren
+          </Link>
+          <Link className="btn primary" to="/suche">
+            <Icon name="search" size={15} /> Werk suchen
+          </Link>
+        </span>
       </div>
 
       <input

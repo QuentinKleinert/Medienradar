@@ -341,6 +341,7 @@ export interface LibraryEntry {
   review?: string
   diary: DiaryEntry[]
   addedAt: string
+  quiet?: boolean // aus einem Import – kein „Neues von Freunden“, bis sich etwas ändert
   lastActivity?: string
   // Für „Neues von Freunden“: wann zuletzt der Status bzw. die Bewertung geändert wurde
   statusAt?: string
@@ -610,20 +611,13 @@ export interface TrashItem {
 
 // ─── Import (F10) ─────────────────────────────────────────────────────────
 
-export interface ImportRow {
-  raw: string
-  title: string
-  status?: string
-  progress?: string
-  match?: { workId: string; title: string; confidence: 'sicher' | 'unsicher' }
-  decision: 'uebernehmen' | 'ueberspringen' | 'offen'
-}
-
 export interface ImportReport {
   date: string
   taken: number
   skipped: number
   open: number
+  source?: string // „IMDb“, „Letterboxd“, „Liste“ …
+  added?: string[] // neu eingetragene Werke – zum Zurücknehmen
 }
 
 // ─── Ansichts-Vorlieben der Bibliothek (pro Gerät) ───────────────────────

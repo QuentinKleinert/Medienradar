@@ -5,6 +5,13 @@ import { authLink, supabase } from './lib/supabase'
 import './styles/global.css'
 
 function start() {
+// Nach einer neuen Fassung gibt es alte Dateiteile nicht mehr → neu laden
+window.addEventListener('vite:preloadError', () => {
+  if (sessionStorage.getItem('medienradar-neu-geladen')) return
+  sessionStorage.setItem('medienradar-neu-geladen', '1')
+  location.reload()
+})
+
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
       <App />
