@@ -7,6 +7,8 @@ https://medienradar.vercel.app. Alle Funktionen und die Architektur stehen in `R
 - Immer auf Deutsch antworten, einfach erklären, selbstständig umsetzen. Bei Ideen, um die
   ausdrücklich gebeten wird, erst fragen und dann bauen.
 - `README.md` nach jeder neuen Funktion ergänzen.
+- Das Repository ist öffentlich: nie Schlüssel, Zugangsdaten oder persönliche Daten hochladen;
+  Commits mit der GitHub-noreply-Adresse (`git config user.email`, vorher im Log nachsehen).
 - Zu Beginn `git pull`, nach fertiger Arbeit committen und pushen (an mehreren Rechnern wird
   gearbeitet).
 - Alle API-Schlüssel bleiben auf dem Server (Supabase-Secrets); Nutzer tragen nie Schlüssel ein.
