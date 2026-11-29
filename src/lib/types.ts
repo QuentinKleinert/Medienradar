@@ -36,6 +36,8 @@ export type EntryStatus =
   | 'pausiert'
   | 'geplant'
   | 'abgeschlossen'
+  // Immer mal eine Folge, ohne zu wissen welche (Simpsons, Family Guy …)
+  | 'gelegentlich'
   | 'abgebrochen'
 
 export const STATUS_LABEL: Record<EntryStatus, string> = {
@@ -43,6 +45,7 @@ export const STATUS_LABEL: Record<EntryStatus, string> = {
   pausiert: 'Pausiert',
   geplant: 'Geplant',
   abgeschlossen: 'Abgeschlossen',
+  gelegentlich: 'Gelegentlich',
   abgebrochen: 'Abgebrochen',
 }
 
@@ -302,6 +305,7 @@ export interface LibraryEntry {
   // aber „ohne Teil 4“ und das Profil erwähnt es.
   excludedParts?: ExcludedPart[]
   unitProgress?: number // Seite / Kapitel / Band
+  approxSeen?: number // „Gelegentlich“: ungefähr so viele Folgen/Kapitel/Stunden
   milestones: Milestone[] // Spiele: frei beschreibbare Meilensteine
   routeProgress?: string // Visual Novels: aktuelle Route (Freitext, älter)
   // Routen einzeln abhaken – ein Eintrag, aber man sieht, welche noch fehlen
@@ -576,7 +580,7 @@ export interface Profile {
   // Anordnung im geteilten Profil: Abschnitte nach Status wie in der Bibliothek.
   // „bibliothek“ = folgt immer der Bibliothek, sonst eigene Einstellung
   profileSectionsMode?: 'bibliothek' | 'eigene'
-  profileSections?: Partial<Record<'aktiv' | 'warten' | 'pausiert' | 'geplant' | 'abgebrochen', { mode: 'aus' | 'zusammen' | 'getrennt'; pos: 'oben' | 'unten' }>>
+  profileSections?: Partial<Record<'aktiv' | 'warten' | 'pausiert' | 'geplant' | 'gelegentlich' | 'abgebrochen', { mode: 'aus' | 'zusammen' | 'getrennt'; pos: 'oben' | 'unten' }>>
   profileSectionsOnlyThere?: boolean
   profileToken?: string | null // nicht erratbarer Teil des Profil-Links
   titleLang?: 'de' | 'en' // bevorzugte Titel für Filme & Serien (Standard: deutsch)
@@ -632,7 +636,7 @@ export interface LibraryPrefs {
   activeTop?: 'aus' | 'zusammen' | 'getrennt'
   // Eigene Abschnitte je Status (Aktiv, Geplant, Pausiert): aus / zusammen /
   // je Kategorie, oben oder unten
-  statusSections?: Partial<Record<'aktiv' | 'geplant' | 'pausiert' | 'abgebrochen' | 'warten', { mode: 'aus' | 'zusammen' | 'getrennt'; pos: 'oben' | 'unten' }>>
+  statusSections?: Partial<Record<'aktiv' | 'geplant' | 'pausiert' | 'gelegentlich' | 'abgebrochen' | 'warten', { mode: 'aus' | 'zusammen' | 'getrennt'; pos: 'oben' | 'unten' }>>
   // Titel aus diesen Abschnitten nicht zusätzlich in ihrer Kategorie zeigen
   statusOnlyThere?: boolean
   // „Geplant“ zeigt auch Werke, in denen nur ein Teil geplant ist (Staffel,

@@ -446,6 +446,7 @@ const SUB_STATUS: Record<string, string> = {
   pausiert: 'pausiert',
   geplant: 'will ich noch schauen',
   abgeschlossen: 'gesehen',
+  gelegentlich: 'ab und zu geschaut',
   abgebrochen: 'abgebrochen',
 }
 const SUB_STATUS_GAME: Record<string, string> = {
@@ -453,6 +454,7 @@ const SUB_STATUS_GAME: Record<string, string> = {
   pausiert: 'pausiert',
   geplant: 'will ich noch spielen',
   abgeschlossen: 'gespielt',
+  gelegentlich: 'ab und zu gespielt',
   abgebrochen: 'abgebrochen',
 }
 const SUB_STATUS_READ: Record<string, string> = {
@@ -460,6 +462,7 @@ const SUB_STATUS_READ: Record<string, string> = {
   pausiert: 'pausiert',
   geplant: 'will ich noch lesen',
   abgeschlossen: 'gelesen',
+  gelegentlich: 'ab und zu gelesen',
   abgebrochen: 'abgebrochen',
 }
 function subStatusWord(status: string, type?: Work['type']): string {
@@ -635,7 +638,19 @@ export function seasonRangeLabel(seasons: number[]): string {
 }
 
 // Nächste ungesehene Episode innerhalb des persönlichen Umfangs
+// „Gelegentlich“: ungefähre Menge statt genauem Fortschritt („ca. 250 Folgen“)
+export function approxUnit(type: Work['type']): string {
+  if (type === 'serie' || type === 'anime') return 'Folgen'
+  if (type === 'spiel' || type === 'visualnovel') return 'Stunden'
+  if (type === 'film') return 'Filme'
+  return type === 'buch' ? 'Seiten' : 'Kapitel'
+}
+export const approxText = (work: Work, entry: LibraryEntry) =>
+  entry.approxSeen ? `ca. ${entry.approxSeen} ${approxUnit(work.type)}` : undefined
+
 export function nextEpisode(work: Work, entry: LibraryEntry): Episode | undefined {
+  // Kreuz und quer geschaut – es gibt keine „nächste Folge“
+  if (entry.status === 'gelegentlich') return undefined
   const eps = progressEpisodes(work, entry)
   if (!eps.length) return undefined
   const seen = new Set(entry.episodesSeen)
@@ -893,7 +908,7 @@ export function waitText(entry: Pick<LibraryEntry, 'waitReason' | 'waitUntil'>):
 // Start („Warten auf neue Inhalte“), Filter „Warten“ und den Abschnitt in der Bibliothek.
 export function waitingReason(work: Work | undefined, entry: LibraryEntry): string | undefined {
   if (entry.waitReason) return waitText(entry)
-  if (!work || entry.status === 'abgebrochen' || (entry.seasonScope?.length && entry.scopeRest === 'ausgelassen')) return undefined
+  if (!work || entry.status === 'abgebrochen' || entry.status === 'gelegentlich' || (entry.seasonScope?.length && entry.scopeRest === 'ausgelassen')) return undefined
   if (nextEpisode(work, entry)) return undefined
   const reasons = [
     announcementLabel(announcedSeasons(work)),

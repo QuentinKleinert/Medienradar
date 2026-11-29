@@ -43,14 +43,16 @@ export function suggest(
     const reasons: string[] = []
     let score = 0
 
-    const started = entry.status === 'aktiv' || entry.status === 'pausiert'
+    const started = entry.status === 'aktiv' || entry.status === 'pausiert' || entry.status === 'gelegentlich'
     if (input.continueOnly && !started) continue
     if (started) {
       score += 3
       reasons.push(
         entry.status === 'aktiv'
           ? 'Du bist hier gerade aktiv dran.'
-          : 'Pausiert – guter Moment zum Wiedereinstieg.',
+          : entry.status === 'gelegentlich'
+            ? 'Immer gut für zwischendurch – du musst nirgends anknüpfen.'
+            : 'Pausiert – guter Moment zum Wiedereinstieg.',
       )
     } else {
       reasons.push('Steht auf deiner Als-Nächstes-Liste.')

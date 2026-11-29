@@ -35,7 +35,7 @@ export default function WorkCard({
   const truncated =
     (entry?.waitReason?.length ?? 0) > 26 || shown.some((b) => b.text.endsWith('…'))
   const progressPct = (() => {
-    if (!entry) return null
+    if (!entry || entry.status === 'gelegentlich') return null
     // Filmreihe: gesehene Filme / alle Filme
     // Spielereihe: Teile sind optional – kein Fortschrittsbalken
     if (work.isCollection && work.type === 'spiel') return null

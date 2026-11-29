@@ -20,6 +20,7 @@ import { useStore, useToasts } from '../lib/store'
 import type { ChecklistItem, DiaryEntry, EntryStatus, Episode, MediaType } from '../lib/types'
 import { MEDIA_TYPE_LABEL, STATUS_LABEL } from '../lib/types'
 import {
+  approxUnit,
   episodeLabel,
   estimatedMinutes,
   formatDate,
@@ -793,6 +794,50 @@ function NewsFollow({ workId }: { workId: string }) {
 
 // ─── Fortschritt ──────────────────────────────────────────────────────────
 
+// „Gelegentlich“: ungefähre Angabe statt einzelner Folgen
+function Occasional({ workId }: { workId: string }) {
+  const work = useStore((s) => s.works[workId])!
+  const entry = useStore((s) => s.entries[workId])!
+  const updateEntry = useStore((s) => s.updateEntry)
+  const unit = approxUnit(work.type)
+  const total = work.episodes?.length ? progressEpisodes(work, { ...entry, seasonScope: undefined }).length : work.totalUnits
+  return (
+    <div className="card flat">
+      <h3>Gelegentlich</h3>
+      <p className="muted" style={{ marginTop: 3 }}>
+        Immer mal etwas davon, kreuz und quer – du musst nichts einzeln abhaken. Wenn du magst, gib grob an, wie viel:
+      </p>
+      <div className="row" style={{ gap: 8, marginTop: 10 }}>
+        <span className="muted">ungefähr</span>
+        <input
+          className="input"
+          style={{ width: 96 }}
+          inputMode="numeric"
+          placeholder="z. B. 250"
+          value={entry.approxSeen ?? ''}
+          onChange={(e) => {
+            const n = Number(e.target.value.replace(/\D/g, '').slice(0, 5))
+            updateEntry(workId, { approxSeen: n > 0 ? n : undefined })
+          }}
+          aria-label={`Ungefähr wie viele ${unit}`}
+        />
+        <span className="muted">
+          {unit}
+          {total && unit !== 'Stunden' ? ` von ${total}` : ''}
+        </span>
+      </div>
+      {entry.episodesSeen.length > 0 && (
+        <p className="faint" style={{ marginTop: 10 }}>
+          {entry.episodesSeen.length} {entry.episodesSeen.length === 1 ? 'Folge ist' : 'Folgen sind'} noch einzeln abgehakt ·{' '}
+          <button className="link-btn" onClick={() => updateEntry(workId, { episodesSeen: [] }, 'Häkchen entfernt')}>
+            Häkchen entfernen
+          </button>
+        </p>
+      )}
+    </div>
+  )
+}
+
 function Progress({ workId }: { workId: string }) {
   const work = useStore((s) => s.works[workId])!
   const entry = useStore((s) => s.entries[workId])!
@@ -899,8 +944,9 @@ function Progress({ workId }: { workId: string }) {
   // Episoden & Meilensteine
   return (
     <div className="stack" style={{ gap: 14 }}>
+      {entry.status === 'gelegentlich' && <Occasional workId={workId} />}
       {/* Persönlicher Umfang: nur bestimmte Staffeln zählen zur Bibliothek */}
-      {seasons.length > 1 && (
+      {seasons.length > 1 && (entry.status !== 'gelegentlich' || !!entry.seasonScope?.length) && (
         <div className="card flat">
           <div className="row between">
             <div style={{ minWidth: 0 }}>

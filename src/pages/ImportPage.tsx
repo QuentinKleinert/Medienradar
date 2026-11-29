@@ -2,7 +2,7 @@
 // Exporte anderer Anbieter. Erst lesen, dann die Werke suchen, dann prüfen –
 // eingetragen wird erst nach deinem Klick, und alles lässt sich zurücknehmen.
 
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Cover, Icon, Switch } from '../components/ui'
 import { PROVIDERS } from '../lib/importGuides'
@@ -36,7 +36,7 @@ import { formatRating } from '../lib/utils'
 
 const works = (n: number) => `${n} ${n === 1 ? 'Werk' : 'Werke'}`
 const TYPES: MediaType[] = ['film', 'serie', 'anime', 'manga', 'lightnovel', 'spiel', 'visualnovel', 'buch', 'comic']
-const STATUSES: EntryStatus[] = ['abgeschlossen', 'geplant', 'aktiv', 'pausiert', 'abgebrochen']
+const STATUSES: EntryStatus[] = ['abgeschlossen', 'geplant', 'aktiv', 'pausiert', 'gelegentlich', 'abgebrochen']
 
 export default function ImportPage() {
   const step = useImport((s) => s.step)
@@ -203,14 +203,17 @@ function StartStep() {
         </p>
         <div className="import-providers">
           {PROVIDERS.map((p) => (
-            <div key={p.name} className={`card flat import-provider${open === p.name ? ' open' : ''}`}>
-              <button className="import-provider-head" aria-expanded={open === p.name} onClick={() => setOpen(open === p.name ? null : p.name)}>
-                <strong>{p.name}</strong>
-                <span className="faint">{p.what}</span>
-                <span aria-hidden className="faint">{open === p.name ? '▲' : '▼'}</span>
-              </button>
+            <Fragment key={p.name}>
+              <div className={`card flat import-provider${open === p.name ? ' open' : ''}`}>
+                <button className="import-provider-head" aria-expanded={open === p.name} onClick={() => setOpen(open === p.name ? null : p.name)}>
+                  <strong>{p.name}</strong>
+                  <span className="faint">{p.what}</span>
+                  <span aria-hidden className="faint">{open === p.name ? '▲' : '▼'}</span>
+                </button>
+              </div>
               {open === p.name && (
-                <div className="import-steps">
+                <div className="card flat import-guide import-steps">
+                  <strong className="import-guide-title">{p.name}</strong>
                   <ol>
                     {p.steps.map((s, i) => (
                       <li key={i}>{s}</li>
@@ -224,7 +227,7 @@ function StartStep() {
                   )}
                 </div>
               )}
-            </div>
+            </Fragment>
           ))}
         </div>
       </section>

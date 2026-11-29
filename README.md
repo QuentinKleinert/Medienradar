@@ -250,9 +250,14 @@ Open Library, Wikidata, E-Mail/Passwort-Login.
   mit dem Titel eines früheren Treffers beginnt („Attack on Titan: The Last Attack“). Im
   Profil „Streng“ ohne „Handlungsdetails zeigen“ sind alle Beschreibungen verdeckt,
   „Offen“ zeigt alles.
+- **Status „Gelegentlich“** – für Serien wie Die Simpsons oder Family Guy, von denen man viele
+  Folgen kennt, aber nicht mehr weiß welche. Statt Folgen abzuhaken gibt man unter
+  „Fortschritt“ auf Wunsch eine grobe Zahl an (`approxSeen`, „ca. 250 Folgen“). Kein „Weiter
+  bei Folge“, kein Fortschrittsbalken, keine Ankündigungen; eigener Filter und Abschnitt,
+  Freigabe im Profil einzeln abschaltbar.
 - **Abschnitte nach Status** – Bei „Nach Kategorie gruppieren“ öffnet der Knopf
-  „Abschnitte nach Status“ ein Feld für **Aktiv, Warten, Pausiert, Geplant und
-  Abgebrochen**: je Status
+  „Abschnitte nach Status“ ein Feld für **Aktiv, Warten, Pausiert, Geplant,
+  Gelegentlich und Abgebrochen**: je Status
   „Aus / Zusammen / Je Kategorie“ und „Oben / Unten“ – also z. B. „Gerade aktiv“ und
   „Pausiert“ ganz oben, „Geplant · Anime“, „Geplant · Filme“ … ganz unten
   (`libraryPrefs.statusSections`, pro Gerät; das alte `activeTop` wird übernommen).
@@ -547,7 +552,7 @@ Open Library, Wikidata, E-Mail/Passwort-Login.
     und Vorhaben. Ohne Freigabe ist die Kachel nicht anklickbar. Das Tagebuch bleibt
     privat (außer einzeln geteilte Einträge).
   - *Welche Werke dürfen andere sehen?* – Aktiv, Warten, Pausiert, Geplant,
-    Abgeschlossen, Abgebrochen einzeln abschaltbar (`profile.shareStatuses`);
+    Abgeschlossen, Gelegentlich, Abgebrochen einzeln abschaltbar (`profile.shareStatuses`);
     Ausgeschaltetes fehlt im Profil ganz, auch bei den Teilen einer Reihe.
   - *Sammlungen im Profil*: Alle (einzelne per Antippen ausnehmen,
     `collection.profileHidden`), wie je Sammlung eingestellt (Standard) oder keine

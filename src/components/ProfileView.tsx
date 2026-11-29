@@ -24,6 +24,7 @@ const STATUS_CLS: Record<EntryStatus, string> = {
   pausiert: 'amber',
   geplant: 'neutral',
   abgeschlossen: 'green',
+  gelegentlich: 'violet',
   abgebrochen: 'red',
 }
 

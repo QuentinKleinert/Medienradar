@@ -21,6 +21,7 @@ import type {
 import { SECTION_DEFS, sectionPrefOf, type SectionPrefs } from './statusSections'
 import { COLLECTION_KIND_LABEL, MEDIA_TYPE_LABEL, STATUS_LABEL } from './types'
 import {
+  approxText,
   announcedSeasons,
   announcementLabel,
   episodeLabel,
@@ -247,6 +248,7 @@ export const SHARE_GROUPS: { key: ShareGroup; label: string }[] = [
   { key: 'pausiert', label: 'Pausiert' },
   { key: 'geplant', label: 'Geplant' },
   { key: 'abgeschlossen', label: 'Abgeschlossen' },
+  { key: 'gelegentlich', label: 'Gelegentlich' },
   { key: 'abgebrochen', label: 'Abgebrochen' },
 ]
 
@@ -346,7 +348,8 @@ export function buildProfileSnapshot(audience: ProfileAudience = 'link'): Profil
       let progress: string | undefined
       if (e.visibility.progress) {
         const next = nextEpisode(w, e)
-        if (next) progress = `bis vor ${episodeLabel(next)}`
+        if (e.status === 'gelegentlich') progress = approxText(w, e)
+        else if (next) progress = `bis vor ${episodeLabel(next)}`
         else if (e.unitProgress != null)
           progress = `${e.unitProgress}${w.totalUnits ? ` / ${w.totalUnits}` : ''} ${w.unitLabel ?? ''}`.trim()
       }
@@ -395,7 +398,7 @@ export function buildProfileSnapshot(audience: ProfileAudience = 'link'): Profil
           return list.length ? { badge: pendingBadge(list)!, text: pendingText(list)! } : undefined
         })(),
         announced:
-          e.status !== 'abgebrochen' && !(e.seasonScope?.length && e.scopeRest === 'ausgelassen')
+          e.status !== 'abgebrochen' && e.status !== 'gelegentlich' && !(e.seasonScope?.length && e.scopeRest === 'ausgelassen')
             ? announcementLabel(announcedSeasons(w))
             : undefined,
         progress,
@@ -497,7 +500,7 @@ export function profileToText(p: ProfileSnapshot): string {
   if (p.bio) lines.push('', p.bio)
   lines.push(
     '',
-    'Legende: Status = aktiv / pausiert / geplant / abgeschlossen / abgebrochen · Bewertung von 1 bis 10 · ★ = Favorit · ' +
+    'Legende: Status = aktiv / pausiert / geplant / abgeschlossen / gelegentlich (immer mal etwas davon, nicht der Reihe nach) / abgebrochen · Bewertung von 1 bis 10 · ★ = Favorit · ' +
       'Umfang = nur diese Staffeln zählen für mich („bewusst ausgelassen“ = nicht weitergeschaut, weil es mir nicht mehr gefallen hat; „will ich noch schauen“ = kommt noch) · ' +
       '„inkl. Film/OVA“ = gehört für mich zur Serie und ist mitgerechnet · ' +
       '„bewusst weggelassen“ (bei Filmreihen) = dieser Film gehört für mich nicht dazu – entweder gesehen und nicht gemocht oder absichtlich ausgelassen · ' +

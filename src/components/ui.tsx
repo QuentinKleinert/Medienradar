@@ -90,6 +90,7 @@ export function StatusBadge({
     pausiert: 'amber',
     geplant: 'neutral',
     abgeschlossen: 'green',
+    gelegentlich: 'violet',
     abgebrochen: 'red',
   }
   return (

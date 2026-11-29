@@ -400,6 +400,8 @@ export const useStore = create<DataState>()(
         const changed: LibraryEntry = { ...entry, ...patch, lastActivity: todayISO() }
         // Für „Neues von Freunden“: Statuswechsel und neue Bewertung mit Datum
         if (patch.status && patch.status !== entry.status) changed.statusAt = todayISO()
+        // Nicht mehr „abgeschlossen“ → später geladene Folgen nicht von selbst abhaken
+        if (patch.status && patch.status !== 'abgeschlossen') changed.seenAllPending = undefined
         if ('rating' in patch && patch.rating != null && patch.rating !== entry.rating) changed.ratedAt = todayISO()
         const entries = { ...s.entries, [workId]: changed }
         // Gesamtbewertung als Durchschnitt: nachziehen, wenn sich Einzelbewertungen ändern

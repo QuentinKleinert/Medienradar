@@ -4,6 +4,8 @@
 import type { SearchCategory } from './search'
 import type { EntryStatus, LibraryEntry, LibrarySort, MediaType, Universe, Work } from './types'
 import {
+  approxText,
+  approxUnit,
   announcedSeasons,
   announcementLabel,
   excludedBadge,
@@ -42,6 +44,7 @@ export const STATUS_CLS: Record<EntryStatus, string> = {
   pausiert: 'amber',
   geplant: 'neutral',
   abgeschlossen: 'green',
+  gelegentlich: 'violet',
   abgebrochen: 'red',
 }
 
@@ -273,7 +276,7 @@ export interface CategoryStats {
 }
 
 export function categoryStats(rows: Row[]): CategoryStats {
-  const byStatus: Record<EntryStatus, number> = { aktiv: 0, pausiert: 0, geplant: 0, abgeschlossen: 0, abgebrochen: 0 }
+  const byStatus: Record<EntryStatus, number> = { aktiv: 0, pausiert: 0, geplant: 0, abgeschlossen: 0, gelegentlich: 0, abgebrochen: 0 }
   let sum = 0
   let rated = 0
   let favorites = 0
@@ -310,12 +313,13 @@ export function tileBadges(
     if (p.kind === 'staffel' || p.kind === 'extra') out.push({ text: p.badge, cls: 'accent', title: p.text })
     if (p.kind === 'teil' && entry.status !== 'geplant') out.push({ text: p.badge, cls: 'accent', title: p.text })
   }
+  if (entry.status === 'gelegentlich' && entry.approxSeen) out.push({ text: approxText(work, entry)!, cls: 'outline', title: `Ungefähr ${entry.approxSeen} ${approxUnit(work.type)}` })
   const scope = scopeInfo(work, entry)
   if (scope) out.push({ text: scope.badge, cls: 'outline', title: scope.text })
   if (scope?.restBadge) out.push({ text: scope.restBadge, cls: 'accent', title: scope.text })
   const pending = pendingExtras(work, entry)
   if (pending.length) out.push({ text: pendingBadge(pending)!, cls: 'amber', title: pendingText(pending) })
-  if (entry.status !== 'abgebrochen' && !(entry.seasonScope?.length && entry.scopeRest === 'ausgelassen')) {
+  if (entry.status !== 'abgebrochen' && entry.status !== 'gelegentlich' && !(entry.seasonScope?.length && entry.scopeRest === 'ausgelassen')) {
     const ann = announcementLabel(announcedSeasons(work))
     if (ann) out.push({ text: ann, cls: 'amber', title: 'Noch nicht erschienen' })
   }

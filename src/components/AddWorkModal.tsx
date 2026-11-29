@@ -96,6 +96,7 @@ export default function AddWorkModal({
               <option value="aktiv">Aktiv</option>
               <option value="pausiert">Pausiert</option>
               <option value="abgeschlossen">Abgeschlossen</option>
+              <option value="gelegentlich">Gelegentlich</option>
             </select>
           </label>
         </div>

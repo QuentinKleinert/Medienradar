@@ -1,7 +1,7 @@
-// Eigene Abschnitte je Status (Aktiv, Warten, Pausiert, Geplant, Abgebrochen):
+// Eigene Abschnitte je Status (Aktiv, Warten, Pausiert, Geplant, Gelegentlich, Abgebrochen):
 // gemeinsam für die Bibliothek und das geteilte Profil.
 
-export type SectionStatus = 'aktiv' | 'warten' | 'pausiert' | 'geplant' | 'abgebrochen'
+export type SectionStatus = 'aktiv' | 'warten' | 'pausiert' | 'geplant' | 'gelegentlich' | 'abgebrochen'
 export type SectionMode = 'aus' | 'zusammen' | 'getrennt'
 export type SectionPref = { mode: SectionMode; pos: 'oben' | 'unten' }
 export type SectionPrefs = Partial<Record<SectionStatus, SectionPref>>
@@ -12,10 +12,11 @@ export const SECTION_DEFS: { status: SectionStatus; title: string; short: string
   { status: 'warten', title: 'Warten auf Neues', short: 'Warten', dot: 'wait' },
   { status: 'pausiert', title: 'Pausiert', short: 'Pausiert', dot: 'amber' },
   { status: 'geplant', title: 'Geplant', short: 'Geplant', dot: 'neutral' },
+  { status: 'gelegentlich', title: 'Gelegentlich', short: 'Gelegentlich', dot: 'violet' },
   { status: 'abgebrochen', title: 'Abgebrochen', short: 'Abgebrochen', dot: 'red' },
 ]
 
-// Einstellung eines Status – mit Standard (aus; Geplant/Abgebrochen unten) und
+// Einstellung eines Status – mit Standard (aus; Geplant/Gelegentlich/Abgebrochen unten) und
 // der alten Einstellung „Aktive oben“ der Bibliothek
 export function sectionPrefOf(
   prefs: SectionPrefs | undefined,
@@ -26,7 +27,7 @@ export function sectionPrefOf(
     prefs?.[st] ??
     (st === 'aktiv' && legacyActiveTop && legacyActiveTop !== 'aus'
       ? { mode: legacyActiveTop, pos: 'oben' }
-      : { mode: 'aus', pos: st === 'geplant' || st === 'abgebrochen' ? 'unten' : 'oben' })
+      : { mode: 'aus', pos: st === 'geplant' || st === 'gelegentlich' || st === 'abgebrochen' ? 'unten' : 'oben' })
   )
 }
 

@@ -40,7 +40,7 @@ export interface AssistantTurn {
   actions: AssistantAction[]
 }
 
-const STATUSES: EntryStatus[] = ['geplant', 'aktiv', 'pausiert', 'abgeschlossen', 'abgebrochen']
+const STATUSES: EntryStatus[] = ['geplant', 'aktiv', 'pausiert', 'abgeschlossen', 'gelegentlich', 'abgebrochen']
 const TYPES: MediaType[] = ['film', 'serie', 'anime', 'spiel', 'visualnovel', 'buch', 'manga', 'lightnovel', 'webnovel', 'comic']
 
 // Bewertung 1–10 in halben Schritten („8,5“ → 8.5)
@@ -115,10 +115,10 @@ function systemPrompt(long: boolean): string {
     'Du bist der Assistent der Medien-Tracking-App „Medienradar“. Der Nutzer erzählt dir auf Deutsch, was er gesehen, gelesen oder gespielt hat oder vorhat, und du trägst es für ihn ein. Du kannst auch kurze Fragen zu seiner Bibliothek beantworten.',
     `Heute ist ${todayISO()}.`,
     'Antworte AUSSCHLIESSLICH mit einem JSON-Objekt: {"reply": "kurze, freundliche Antwort auf Deutsch (1 Satz)", "actions": [ ... ]}.',
-    'Eine Aktion: {"op": "add" oder "update", "title": "offizieller Titel", "type": "film|serie|anime|spiel|visualnovel|buch|manga|lightnovel|webnovel|comic"} – dazu NUR die Felder, die der Nutzer genannt hat (alle anderen weglassen, kein null): "year": Erscheinungsjahr, "status": "geplant|aktiv|pausiert|abgeschlossen|abgebrochen", "rating": Zahl 1–10 in halben Schritten, "review": eigene Meinung, "startDate"/"endDate": "JJJJ-MM-TT", "favorite": true, "seenSeasons": [Staffelnummern], "seasonRatings": {"Staffelnummer": Bewertung}, "waitReason": Text, "planNote": Text, "tags": [..], "progress": Seite/Kapitel/Band, "series": true.',
+    'Eine Aktion: {"op": "add" oder "update", "title": "offizieller Titel", "type": "film|serie|anime|spiel|visualnovel|buch|manga|lightnovel|webnovel|comic"} – dazu NUR die Felder, die der Nutzer genannt hat (alle anderen weglassen, kein null): "year": Erscheinungsjahr, "status": "geplant|aktiv|pausiert|abgeschlossen|gelegentlich|abgebrochen", "rating": Zahl 1–10 in halben Schritten, "review": eigene Meinung, "startDate"/"endDate": "JJJJ-MM-TT", "favorite": true, "seenSeasons": [Staffelnummern], "seasonRatings": {"Staffelnummer": Bewertung}, "waitReason": Text, "planNote": Text, "tags": [..], "progress": Seite/Kapitel/Band, "series": true.',
     'Regeln:',
     '- "add" für Neues, "update" für Werke aus der Bibliothek unten (Titel genau wie dort).',
-    '- Gesehen/gelesen/gespielt/durch/fertig = "abgeschlossen"; schaue/lese/spiele gerade = "aktiv"; will ich noch/merken = "geplant"; abgebrochen/aufgehört = "abgebrochen"; Pause = "pausiert".',
+    '- Gesehen/gelesen/gespielt/durch/fertig = "abgeschlossen"; schaue/lese/spiele gerade = "aktiv"; will ich noch/merken = "geplant"; abgebrochen/aufgehört = "abgebrochen"; nur einzelne Folgen/teilweise/ab und zu/weiß nicht mehr welche Folgen = "gelegentlich"; Pause = "pausiert".',
     '- Sagt der Nutzer am Anfang oder Ende etwas für alle („ich habe gesehen: …“, „die alle geplant“), gilt der Status für jedes Werk der Aufzählung.',
     '- „8,5“ oder „8.5 von 10“ → rating 8.5. „4 von 5 Sternen“ → 8. Eine Zahl direkt nach einem Titel ist nur dann eine Bewertung, wenn sie nicht zum Titel gehört („Rocky 3“ ist ein Titel).',
     '- Ganze Filmreihe („alle John-Wick-Filme“, „die Harry-Potter-Reihe“): EINE Aktion mit "series": true, "type": "film", "title": Name der Reihe. Nur einzelne Teile genannt („Rocky 1 und 2“): je Teil eine Aktion mit dem offiziellen Titel („Harry Potter 1“ → „Harry Potter und der Stein der Weisen“).',

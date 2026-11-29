@@ -38,6 +38,8 @@ function statusText(it: ProfileLibraryItem): string {
       return `hat ${t} vorgemerkt`
     case 'pausiert':
       return `hat ${t} pausiert`
+    case 'gelegentlich':
+      return `hat ${t} unter „Gelegentlich“ eingetragen`
     case 'abgebrochen':
       return `hat ${t} abgebrochen`
     default:
@@ -50,6 +52,7 @@ const BULK: Record<string, string> = {
   aktiv: 'angefangen',
   geplant: 'vorgemerkt',
   pausiert: 'pausiert',
+  gelegentlich: 'unter „Gelegentlich“ eingetragen',
   abgebrochen: 'abgebrochen',
   bewertet: 'bewertet',
   weiter: 'weitergeschaut, -gelesen oder -gespielt',

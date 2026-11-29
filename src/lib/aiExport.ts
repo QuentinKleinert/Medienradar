@@ -8,6 +8,7 @@ import { useStore } from './store'
 import type { Episode, LibraryEntry, MediaType, Work } from './types'
 import { MEDIA_TYPE_LABEL, STATUS_LABEL } from './types'
 import {
+  approxText,
   detailRatingsText,
   extraUnits,
   formatDate,
@@ -139,6 +140,7 @@ function entryText(
   const wait = waitingReason(work, entry)
   if (wait) sub(`Wartet auf: ${wait}`)
   if (entry.planNote?.trim()) sub(`Vorhaben: ${oneLine(entry.planNote)}`)
+  if (entry.status === 'gelegentlich' && entry.approxSeen) sub(`Ungefähr: ${approxText(work, entry)}`)
   const scope = scopeInfo(work, entry)
   if (scope) sub(`Umfang: ${scope.text}`)
   for (const l of seasonLines(work, entry)) sub(l)
@@ -216,7 +218,7 @@ export function fullLibraryText(opts: { notes?: boolean; diary?: boolean } = {})
   lines.push(`Stand: ${formatDate(todayISO())} · aus Medienradar – vollständige Fassung für meinen KI-Assistenten`)
   lines.push(
     '',
-    'Lesehilfe: Status = aktiv / pausiert / geplant / abgeschlossen / abgebrochen · Bewertung 1–10 (halbe Punkte möglich) · ★ = Favorit · ' +
+    'Lesehilfe: Status = aktiv / pausiert / geplant / abgeschlossen / gelegentlich (immer mal etwas davon, weiß nicht mehr genau was) / abgebrochen · Bewertung 1–10 (halbe Punkte möglich) · ★ = Favorit · ' +
       '„Umfang“ = nur diese Staffeln zählen für mich · eingerückte Zeilen = Details, Teile einer Reihe und Ableger mit eigenem Stand · ' +
       '„offen“ = noch nicht gesehen/geschafft. Bitte beachte meinen Wissensstand und spoilere nichts, was ich noch nicht gesehen habe.',
   )

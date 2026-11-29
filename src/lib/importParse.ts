@@ -64,6 +64,7 @@ export function typeOf(s: string | undefined): MediaType | undefined {
 }
 
 const STATUS_WORDS: [RegExp, EntryStatus][] = [
+  [/\b(gelegentlich|ab und zu|immer mal( wieder)?|teilweise( (gesehen|geschaut|gespielt|gelesen))?|querbeet|reingeschaut|einzelne folgen|paar folgen|partially( watched)?|occasional(ly)?)\b/i, 'gelegentlich'],
   [/\b(plan(ned|ning)?( to (watch|read|play))?|plantowatch|ptw|ptr|to[- ]?(watch|read|play)( later)?|watch ?list|wish ?list|wunschliste|back ?log|merkliste|geplant|vorgemerkt|will ich( noch)?|m(ö|oe)chte ich|want( to)?( (watch|read|play))?|to ?do|noch (zu )?(schauen|sehen|gucken|lesen|spielen)|geplante[nrs]?|ungelesen|ungesehen|nicht begonnen|not started|sp(ä|ae)ter|in (backlog|wishlist)|unplayed|unread)\b/i, 'geplant'],
   [/\b(dropped|abandoned|abgebrochen|dnf|did[- ]not[- ]finish|retired|abgebrochene[nrs]?|aufgeh(ö|oe)rt|stopped|nicht zu ende)\b/i, 'abgebrochen'],
   [/\b(on[- ]?hold|paused|pausiert|pausierte[nrs]?|pause|stalled|shelved|unterbrochen|hold)\b/i, 'pausiert'],
@@ -757,7 +758,7 @@ function fromText(text: string): { raws: Raw[]; ignored: { text: string; why: st
 
 // ─── Zusammenführen ───────────────────────────────────────────────────────
 
-const ORDER: EntryStatus[] = ['geplant', 'pausiert', 'abgebrochen', 'aktiv', 'abgeschlossen']
+const ORDER: EntryStatus[] = ['geplant', 'pausiert', 'abgebrochen', 'gelegentlich', 'aktiv', 'abgeschlossen']
 
 // Dasselbe Werk mehrfach (Letterboxd: watched + ratings + diary) → ein Eintrag
 function merge(raws: Raw[]): Raw[] {
