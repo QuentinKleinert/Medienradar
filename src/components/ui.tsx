@@ -32,6 +32,7 @@ const PATHS: Record<string, ReactNode> = {
   trash: <><path d="M4 7h16M10 11v6M14 11v6" /><path d="M6 7l1 13h10l1-13M9 7V4h6v3" /></>,
   copy: <><rect x="8.5" y="8.5" width="12" height="12" rx="2" /><path d="M15.5 8.5v-3a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3" /></>,
   undo: <><path d="M4 10h11a5 5 0 0 1 0 10h-3" /><path d="m8 6-4 4 4 4" /></>,
+  badge: <><circle cx="12" cy="9" r="6" /><path d="m8.5 14-1.5 7 5-2.6 5 2.6-1.5-7" /><path d="m12 6.4.9 1.7 1.9.3-1.4 1.3.4 1.9-1.8-.9-1.8.9.4-1.9-1.4-1.3 1.9-.3z" /></>,
   star: <path d="m12 3 2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17l-5.6 3.2 1.2-6.3L3 9.6l6.3-.8z" />,
   share: <><circle cx="6" cy="12" r="2.5" /><circle cx="17" cy="5.5" r="2.5" /><circle cx="17" cy="18.5" r="2.5" /><path d="m8.3 10.8 6.4-4M8.3 13.2l6.4 4" /></>,
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></>,

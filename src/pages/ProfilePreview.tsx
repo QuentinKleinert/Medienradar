@@ -5,6 +5,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { BadgeVisibilityPick } from './Favorites'
 import ProfileView from '../components/ProfileView'
 import StatusSectionsEditor from '../components/StatusSectionsEditor'
 import { SECTION_DEFS, sectionPrefOf, sectionsSummary } from '../lib/statusSections'
@@ -194,6 +195,16 @@ export default function ProfilePreview() {
           <p className="faint" style={{ marginTop: 6 }}>
             Ausgeschaltetes fehlt im Profil ganz – „Warten“ meint Werke mit Wartegrund oder
             angekündigter neuer Staffel.
+          </p>
+
+          <hr className="divider" />
+          <h4 className="profile-set-h">Lieblinge im Profil</h4>
+          <BadgeVisibilityPick />
+          <p className="faint" style={{ marginTop: 6 }}>
+            {profile.badges?.length
+              ? `${profile.badges.length} Abzeichen, ganz oben im Profil. `
+              : 'Noch keine Abzeichen. '}
+            <Link to="/lieblinge">Lieblinge bearbeiten</Link>
           </p>
 
           <hr className="divider" />

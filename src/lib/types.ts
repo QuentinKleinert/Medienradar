@@ -405,6 +405,30 @@ export interface CollectionItem {
   tiedWithPrev?: boolean // gleicher Platz wie Vorgänger
 }
 
+// ─── Lieblinge (Abzeichen im Profil) ──────────────────────────────────────
+
+export interface BadgeItem {
+  id: string
+  refType: CollectionRefType | 'frei' // frei = eigener Text (Zitat, Folge, Song …)
+  workId?: string
+  label: string
+  sublabel?: string
+  image?: string
+  reason?: string
+}
+
+export interface ProfileBadge {
+  id: string
+  preset?: string // Vorlage (src/lib/badges.ts), fehlt bei eigenen
+  title: string
+  emoji: string
+  color: string
+  items: BadgeItem[] // meist genau einer
+  hidden?: boolean // nur du siehst dieses Abzeichen
+}
+
+export type BadgeVisibility = 'oeffentlich' | 'freunde' | 'privat'
+
 export interface Collection {
   id: string
   kind: CollectionKind
@@ -587,6 +611,8 @@ export interface Profile {
   profileSectionsOnlyThere?: boolean
   profileToken?: string | null // nicht erratbarer Teil des Profil-Links
   titleLang?: 'de' | 'en' // bevorzugte Titel für Filme & Serien (Standard: deutsch)
+  badges?: ProfileBadge[] // Lieblinge, in dieser Reihenfolge
+  badgesVisibility?: BadgeVisibility // wer sie im Profil sieht (fehlt = freunde)
 }
 
 // ─── Lokale Vorlieben (alle API-Schlüssel liegen auf dem Server) ─────────

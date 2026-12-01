@@ -4,6 +4,7 @@
 // auch Fortschritt je Staffel, Extras, Teile, Meilensteine, Routen, Ziele und
 // Checklisten. Private Notizen und Tagebuch nur auf Wunsch.
 
+import { badgeLines } from './badges'
 import { collectionLines } from './collectionText'
 import { useStore } from './store'
 import type { Episode, LibraryEntry, MediaType, Work } from './types'
@@ -221,6 +222,9 @@ export function fullLibraryText(opts: { notes?: boolean; diary?: boolean } = {})
       '„Umfang“ = nur diese Staffeln zählen für mich · eingerückte Zeilen = Details, Teile einer Reihe und Ableger mit eigenem Stand · ' +
       '„offen“ = noch nicht gesehen/geschafft. Bitte beachte meinen Wissensstand und spoilere nichts, was ich noch nicht gesehen habe.',
   )
+  const badges = badgeLines(s.profile.badges ?? [])
+  if (badges.length) lines.push('', '## Meine Lieblinge (selbst vergebene Abzeichen)', ...badges)
+
   for (const type of TYPE_ORDER) {
     const items = top
       .filter((e) => (e.category ?? s.works[e.workId]!.type) === type)

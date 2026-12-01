@@ -458,6 +458,18 @@ Open Library, Wikidata, E-Mail/Passwort-Login.
   Suche bleiben in `original`: zum Zurücksetzen und damit die Suche den Eintrag als „Drin“
   erkennt. Begründungen stehen im Ranking und Stack beim Eintrag, bei Tierlisten darunter; auch
   in geteilten Sammlungen. Beschreibung und Begründung wachsen mit dem Text (`AutoTextarea`).
+- **Lieblinge** (`src/lib/badges.ts`, Seite `#/lieblinge`) – selbst vergebene Abzeichen fürs
+  Profil: Vorlagen („Lieblingswerk überhaupt“, je Kategorie, „Lieblingscharakter“, „Lieblingsgenre“,
+  „Lieblingszitat“, „Geheimtipp“ …) und eigene mit Titel, Symbol und Farbe. Ein Abzeichen hat 1–5
+  Einträge (Werk, Figur, Person, Genre oder freier Text mit Werk dazu), je mit Text darunter und
+  „Warum?“. Auswahl über `ItemPicker.tsx` (auch Sammlungen nutzen es): eigene Bibliothek und Figuren
+  aus den Sammlungen zuerst. Ordnen per Ziehen oder ←/→.
+  - *Werkseite*: Knopf „Abzeichen“ (`BadgeGive.tsx`) – geben, ersetzen, dazu, abnehmen. Das Symbol
+    steht als Sticker neben dem Titel in der Bibliothek, im Profil auch bei den Werken.
+  - *Sichtbarkeit* (`profile.badgesVisibility`): Nur Freunde (Standard), Freunde und Link, Nur ich;
+    einzelne ausblendbar. Im Profil ganz oben; im Profil-Text („## Lieblinge“) nur, was sichtbar ist,
+    in „Alles für meine KI“ immer. Empfehlungen schlagen Lieblinge zuerst vor.
+  - Gespeichert in `profile.badges` (synchronisiert); Rückgängig dreht nur die Abzeichen zurück.
 - **Universen** – ein Universum eingeben (oder ein beliebtes wählen); die KI stellt
   Werke und Reihenfolgen zusammen (Veröffentlichung, Chronologie, Einstieg). Jeder
   Titel wird danach in den Katalogquellen nachgeschlagen; nicht Gefundenes bleibt

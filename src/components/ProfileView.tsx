@@ -9,12 +9,14 @@ import {
   typePlural,
   type ProfileLibraryItem,
   type ProfileSnapshot,
+  type SharedBadge,
   type SharedSnapshot,
 } from '../lib/sharing'
 import { COLLECTION_KIND_LABEL, MEDIA_TYPE_LABEL, STATUS_LABEL, type EntryStatus, type MediaType } from '../lib/types'
 import { formatDate, formatRating, normTitle } from '../lib/utils'
 import HintsPopover from './HintsPopover'
 import { SECTION_DEFS, sectionPrefOf, type SectionStatus } from '../lib/statusSections'
+import BadgeTile, { badgeStyle } from './BadgeTile'
 import SnapshotBody from './SnapshotBody'
 import type { TileBadge } from '../lib/libraryView'
 import { Cover, Icon, Modal } from './ui'
@@ -86,6 +88,9 @@ function ItemDetails({ item }: { item: ProfileLibraryItem }) {
               </span>
             )}
             {item.favorite && <span className="badge amber">★ Favorit</span>}
+            {item.stickers?.map((x) => (
+              <span key={x.title} className="badge violet">{x.emoji} {x.title}</span>
+            ))}
           </span>
           {(item.startDate || item.endDate) && (
             <span className="muted">
@@ -233,6 +238,7 @@ export default function ProfileView({
 }) {
   const [open, setOpen] = useState<SharedSnapshot | null>(null)
   const [openItem, setOpenItem] = useState<ProfileLibraryItem | null>(null)
+  const [openBadge, setOpenBadge] = useState<SharedBadge | null>(null)
   const [typeFilter, setTypeFilter] = useState<MediaType | null>(null)
   const [sort, setSort] = useState<Sort>('bewertung')
   const [minRating, setMinRating] = useState('')
@@ -346,6 +352,13 @@ export default function ProfileView({
             <span className="poster-title clamp-2">
               {item.favorite && <span style={{ color: 'var(--amber)' }}>★ </span>}
               {item.title}
+              {item.stickers && (
+                <span className="stickers" title={item.stickers.map((x) => x.title).join(' · ')}>
+                  {item.stickers.slice(0, 3).map((x) => (
+                    <span key={x.title} aria-hidden>{x.emoji}</span>
+                  ))}
+                </span>
+              )}
             </span>
             <span className="row" style={{ gap: 4 }}>
               <span className={`badge ${STATUS_CLS[item.status]}`}>{STATUS_LABEL[item.status]}</span>
@@ -429,6 +442,19 @@ export default function ProfileView({
           </div>
         </div>
       </div>
+
+      {/* Lieblinge */}
+      {snap.badges && snap.badges.length > 0 && (
+        <section style={{ marginBottom: 26 }}>
+          <h2 style={{ marginBottom: 12 }}>Lieblinge</h2>
+          <div className="badge-grid">
+            {snap.badges.map((b) => (
+              // Antippen zeigt lange Texte und Begründungen ganz
+              <BadgeTile key={b.id} badge={b} onClick={b.items.some((i) => i.reason || i.label.length > 60) ? () => setOpenBadge(b) : undefined} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Sammlungen */}
       {snap.collections.length > 0 && (
@@ -595,6 +621,22 @@ export default function ProfileView({
         </Modal>
       )}
 
+      {openBadge && (
+        <Modal title={`${openBadge.emoji} ${openBadge.title}`} onClose={() => setOpenBadge(null)}>
+          <div className="stack" style={{ gap: 16, ...badgeStyle(openBadge.color) }}>
+            {openBadge.items.map((i) => (
+              <div key={i.id} className="row" style={{ gap: 14, flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+                {i.image && <img src={i.image} alt="" className="badge-open-img" />}
+                <div style={{ minWidth: 0 }}>
+                  <strong style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>{i.label}</strong>
+                  {i.sublabel && <div className="faint">{i.sublabel}</div>}
+                  {i.reason && <p className="muted item-reason">{i.reason}</p>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Modal>
+      )}
       {open && (
         <Modal title={open.title} onClose={() => setOpen(null)} wide>
           {open.description && <p className="muted" style={{ marginBottom: 14, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{open.description}</p>}

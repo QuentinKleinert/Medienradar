@@ -4,10 +4,12 @@
 // dazu: Eine geteilte Tierliste legt nie die private Bibliothek offen.
 
 import { localStateBelongsTo, useAuth } from './auth'
+import { badgeLines, badgesFor, badgesOfWork } from './badges'
 import { collectionLines } from './collectionText'
 import { useStore } from './store'
 import { supabase, SUPABASE_URL } from './supabase'
 import type {
+  BadgeItem,
   Collection,
   CollectionKind,
   CollectionRefType,
@@ -220,6 +222,7 @@ export interface ProfileLibraryItem {
   endDate?: string
   // Freigegebene Details – nur dann ist der Eintrag im Profil anklickbar
   details?: ProfileItemDetails
+  stickers?: { emoji: string; title: string }[] // Abzeichen („Lieblingsanime“)
   // Für die Abschnitte nach Status: wartet (eigener Grund oder Neues angekündigt),
   // nur teilweise geplant (Staffel, Film der Reihe, Vorhaben …)
   isWaiting?: boolean
@@ -266,6 +269,14 @@ export function statusShared(
 // Bewertungstext im Profil höchstens so lang (die Seite bleibt schnell)
 export const REVIEW_MAX = 3000
 
+export interface SharedBadge {
+  id: string
+  title: string
+  emoji: string
+  color: string
+  items: { id: string; refType: BadgeItem['refType']; label: string; sublabel?: string; image?: string; reason?: string }[]
+}
+
 export interface ProfileSnapshot {
   version: 1
   audience?: ProfileAudience
@@ -276,6 +287,7 @@ export interface ProfileSnapshot {
   wholeLibrary: boolean
   library: ProfileLibraryItem[]
   collections: SharedSnapshot[]
+  badges?: SharedBadge[] // Lieblinge, ganz oben im Profil
   // Anordnung der Bibliothek im Profil (Abschnitte nach Status) – fehlt = keine
   layout?: { sections: SectionPrefs; onlyThere?: boolean }
   diary: { workTitle: string; date: string; text: string }[]
@@ -334,6 +346,7 @@ export function buildProfileSnapshot(audience: ProfileAudience = 'link'): Profil
   // Status bzw. „Warten“, die du nicht zeigen willst, fallen ganz raus
   const visibleStatus = (e: LibraryEntry) =>
     statusShared(shareStatuses, e.status, !!waitingReason(s.works[e.workId], e))
+  const shownBadges = badgesFor(s.profile.badges, s.profile.badgesVisibility, audience)
   const library: ProfileLibraryItem[] = Object.values(s.entries)
     // Ableger stehen unter ihrer Serie (siehe `subs`), nicht als eigener Eintrag
     .filter(
@@ -364,6 +377,10 @@ export function buildProfileSnapshot(audience: ProfileAudience = 'link'): Profil
         genres: w.genres.slice(0, 6),
         status: e.status,
         favorite: e.favorite || undefined,
+        stickers: (() => {
+          const list = badgesOfWork(shownBadges, w.id)
+          return list.length ? list.map((b) => ({ emoji: b.emoji, title: b.title })) : undefined
+        })(),
         rating: e.rating,
         scope: scope?.badge,
         scopeRest: scope?.restBadge,
@@ -484,6 +501,22 @@ export function buildProfileSnapshot(audience: ProfileAudience = 'link'): Profil
     wholeLibrary,
     library,
     collections,
+    badges: shownBadges.length
+      ? shownBadges.map((b) => ({
+          id: b.id,
+          title: b.title,
+          emoji: b.emoji,
+          color: b.color,
+          items: b.items.map((i) => ({
+            id: i.id,
+            refType: i.refType,
+            label: i.label,
+            sublabel: i.sublabel,
+            image: i.image ?? (i.workId ? s.works[i.workId]?.image : undefined),
+            reason: i.reason,
+          })),
+        }))
+      : undefined,
     layout: profileLayout(s.profile, s.libraryPrefs),
     diary,
     text: '',
@@ -507,6 +540,8 @@ export function profileToText(p: ProfileSnapshot): string {
       '„bewusst weggelassen“ (bei Filmreihen) = dieser Film gehört für mich nicht dazu – entweder gesehen und nicht gemocht oder absichtlich ausgelassen · ' +
       '„inkl. Original/Remake/Remaster“ (bei Spielen) = andere Fassung desselben Spiels, mit eigenem Status und ggf. eigener Bewertung.',
   )
+
+  if (p.badges?.length) lines.push('', '## Lieblinge (selbst vergebene Abzeichen)', ...badgeLines(p.badges))
 
   for (const type of PROFILE_TYPE_ORDER) {
     const items = p.library.filter((i) => i.type === type)

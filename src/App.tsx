@@ -20,6 +20,7 @@ import Universes from './pages/Universes'
 import Collections from './pages/Collections'
 import CollectionDetail from './pages/CollectionDetail'
 import Assistant from './pages/Assistant'
+import Favorites from './pages/Favorites'
 import Stats from './pages/Stats'
 import ProfilePreview from './pages/ProfilePreview'
 import PublicProfile from './pages/PublicProfile'
@@ -68,6 +69,7 @@ export default function App() {
           <Route path="/freunde/:id" element={<FriendProfile />} />
           <Route path="/heute" element={<Assistant />} />
           <Route path="/statistik" element={<Stats />} />
+          <Route path="/lieblinge" element={<Favorites />} />
           <Route path="/profil" element={<ProfilePreview />} />
           <Route path="/einstellungen" element={<Settings />} />
           <Route

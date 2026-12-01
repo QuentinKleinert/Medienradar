@@ -2,23 +2,10 @@
 // Rankings mit Begründungen und gleichen Plätzen, Stacks mit Beschreibung.
 // Teilen: privat, per widerrufbarem Link oder öffentlich.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { canGoBack, previousPath } from '../lib/nav'
-import {
-  CATEGORY_SOURCES,
-  importWork,
-  runSearch,
-  searchCharacters,
-  searchPeople,
-  type SourceState,
-} from '../lib/search'
-import { searchAniListCharacters, searchAniListStaff, searchPopularPrefix } from '../lib/api/anilist'
-import { CAST_TYPES, castOf } from '../lib/api/figures'
-import { searchIgdb } from '../lib/api/proxied'
-import { searchTmdb } from '../lib/api/tmdb'
-import { searchShows } from '../lib/api/tvmaze'
-import { titleKeys, titleMatch } from '../lib/searchRank'
+import { searchAniListCharacters, searchAniListStaff } from '../lib/api/anilist'
 import { useAuth } from '../lib/auth'
 import { rankNumbers } from '../lib/collectionText'
 import {
@@ -30,18 +17,18 @@ import {
 } from '../lib/sharing'
 import { useStore, useToasts } from '../lib/store'
 import type {
-  CharacterResult,
   Collection,
   CollectionItem,
   CollectionRefType,
   Visibility,
   Work,
 } from '../lib/types'
-import { COLLECTION_KIND_LABEL, MEDIA_TYPE_LABEL, VISIBILITY_HINT, VISIBILITY_LABEL } from '../lib/types'
-import { copyText, normTitle, safePrompt, seriesKindLabel, uid } from '../lib/utils'
+import { COLLECTION_KIND_LABEL, VISIBILITY_HINT, VISIBILITY_LABEL } from '../lib/types'
+import { copyText, safePrompt, uid } from '../lib/utils'
 import CollectionItemEditor from '../components/CollectionItemEditor'
+import ItemPicker, { type NewItem } from '../components/ItemPicker'
 import { ItemNotes } from '../components/SnapshotBody'
-import { AutoTextarea, Cover, Empty, Icon, Modal } from '../components/ui'
+import { AutoTextarea, Cover, Empty, Icon } from '../components/ui'
 
 export default function CollectionDetail() {
   const { id } = useParams()
@@ -820,23 +807,7 @@ function StackEditor({
   )
 }
 
-// ─── Einträge hinzufügen (Live-Suche mit Bildern) ────────────────────────
-
-const REF_LABEL: Record<CollectionRefType, string> = {
-  werk: 'Werk',
-  figur: 'Charakter',
-  person: 'Person',
-  genre: 'Genre',
-}
-
-interface Pick {
-  key: string
-  label: string
-  sublabel?: string
-  image?: string
-  work?: Work // externer Treffer, wird beim Hinzufügen in den Katalog übernommen
-  workId?: string // bereits im Katalog
-}
+// ─── Einträge hinzufügen ─────────────────────────────────────────────────
 
 // Schon in der Sammlung? Gleichnamige Figuren aus verschiedenen Werken
 // (Joker aus Batman ↔ Persona 5) sind verschiedene Einträge
@@ -861,375 +832,25 @@ function AddItemsModal({
   patch: (fn: (c: Collection) => Collection) => void
   onClose: () => void
 }) {
-  const works = useStore((s) => s.works)
   const push = useToasts((s) => s.push)
-  const [query, setQuery] = useState('')
-  const [refType, setRefType] = useState<CollectionRefType>('werk')
-  const [remote, setRemote] = useState<Pick[]>([])
-  const [loading, setLoading] = useState(false)
-  const cancelRef = useRef<(() => void) | null>(null)
-  // Figuren: Werke zur Eingabe („Breaking Bad“) und die geöffnete Figurenliste
-  const entries = useStore((s) => s.entries)
-  const [workHits, setWorkHits] = useState<Work[]>([])
-  const [castWork, setCastWork] = useState<Work | null>(null)
-  const [cast, setCast] = useState<CharacterResult[] | 'loading' | 'error'>('loading')
 
-  // Werke, deren Figuren man sich zeigen lassen kann: erst die eigenen
-  const castWorks = useMemo<Work[]>(() => {
-    if (refType !== 'figur') return []
-    const nq = normTitle(query)
-    const usable = (w: Work) => CAST_TYPES.includes(w.type) && !!w.external.id && w.external.source !== 'manuell' && !(w.isCollection && w.external.source !== 'tmdb')
-    if (nq.length < 2) {
-      return Object.values(entries)
-        .filter((e) => works[e.workId] && usable(works[e.workId]!) && !e.parentWorkId)
-        .sort((a, b) => (b.lastActivity ?? b.addedAt).localeCompare(a.lastActivity ?? a.addedAt))
-        .slice(0, 6)
-        .map((e) => works[e.workId]!)
-    }
-    const own = Object.values(works)
-      .filter((w) => usable(w) && (titleMatch(query, titleKeys(w)) >= 2 || (entries[w.id] && normTitle(w.title).includes(nq))))
-      .sort((a, b) => Number(!!entries[b.id]) - Number(!!entries[a.id]) || titleMatch(query, titleKeys(b)) - titleMatch(query, titleKeys(a)))
-      .slice(0, 4)
-    const same = (a: Work, b: Work) => a.type === b.type && titleKeys(a).some((k) => titleKeys(b).includes(k)) && (!a.year || !b.year || Math.abs(a.year - b.year) <= 1)
-    return [...own, ...workHits.filter((w) => !own.some((o) => same(o, w)))].slice(0, 6)
-  }, [refType, query, works, entries, workHits])
-
-  useEffect(() => {
-    setWorkHits([])
-    const q = query.trim()
-    if (refType !== 'figur' || castWork || q.length < 3) return
-    let cancelled = false
-    const timer = setTimeout(() => {
-      const add = (run: Promise<Work[]>, n: number) =>
-        run
-          .then((list) => {
-            if (cancelled) return
-            // Bekannte Werke – Unbekanntes nur, wenn es genau so heißt
-            const fit = list
-              .filter((w) => CAST_TYPES.includes(w.type) && (titleMatch(q, titleKeys(w)) === 3 || (titleMatch(q, titleKeys(w)) === 2 && (w.fame ?? 0) >= 2)))
-              .sort((a, b) => (b.fame ?? 0) - (a.fame ?? 0))
-              .filter((w, i, l) => i === 0 || (w.fame ?? 0) >= 2 || ((l[0]!.fame ?? 0) < 2 && i < 2))
-              .slice(0, n)
-            // Bekannte zuerst
-            setWorkHits((l) => [...l, ...fit].sort((a, b) => titleMatch(q, titleKeys(b)) + (b.fame ?? 0) - titleMatch(q, titleKeys(a)) - (a.fame ?? 0)))
-          })
-          .catch(() => undefined)
-      void add(searchShows(q), 3)
-      void add(searchTmdb(q).then((l) => l.filter((w) => w.type === 'film')), 4)
-      void add(searchPopularPrefix(q), 3)
-      void add(searchIgdb(q), 2)
-    }, 350)
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [query, refType, castWork])
-
-  // Figurenliste eines Werks öffnen
-  function openCast(w: Work) {
-    setCastWork(w)
-    setQuery('')
-    setCast('loading')
-    castOf(w)
-      .then((l) => setCast(l))
-      .catch(() => setCast('error'))
-  }
-
-  // Treffer aus dem eigenen Katalog (sofort)
-  const localPicks = useMemo<Pick[]>(() => {
-    const nq = normTitle(query)
-    if (refType === 'werk') {
-      return Object.values(works)
-        .filter((w) => !nq || normTitle(w.title).includes(nq))
-        .slice(0, nq ? 6 : 8)
-        .map((w) => ({
-          key: `local:${w.id}`,
-          label: w.title,
-          sublabel: [w.isCollection ? seriesKindLabel(w.type) : MEDIA_TYPE_LABEL[w.type], w.year].filter(Boolean).join(' · '),
-          image: w.image,
-          workId: w.id,
-        }))
-    }
-    if (refType === 'person') {
-      const people = new Map<string, string>()
-      for (const w of Object.values(works)) for (const p of w.people ?? []) people.set(p.name, p.role)
-      return [...people.entries()]
-        .filter(([name]) => !nq || normTitle(name).includes(nq))
-        .slice(0, 6)
-        .map(([name, role]) => ({ key: `localp:${name}`, label: name, sublabel: role }))
-    }
-    return []
-  }, [works, query, refType])
-
-  // Externe Live-Suche (debounced)
-  useEffect(() => {
-    cancelRef.current?.()
-    setRemote([])
-    const q = query.trim()
-    if (q.length < 2 || refType === 'genre' || castWork) {
-      setLoading(false)
-      return
-    }
-    let cancelled = false
-    setLoading(true)
-    const timer = setTimeout(() => {
-      if (refType === 'werk') {
-        const states: Record<string, SourceState> = {}
-        const stop = runSearch(q, 'alle', (st) => {
-          if (cancelled) return
-          states[st.key] = st
-          const seen = new Set<string>()
-          const picks: Pick[] = []
-          for (const key of CATEGORY_SOURCES.alle) {
-            for (const w of states[key]?.works ?? []) {
-              const k = `${w.type}:${normTitle(w.title)}`
-              if (seen.has(k)) continue
-              seen.add(k)
-              picks.push({
-                key: `${w.external.source}:${w.external.id}`,
-                label: w.title,
-                sublabel: [w.isCollection ? seriesKindLabel(w.type) : MEDIA_TYPE_LABEL[w.type], w.year].filter(Boolean).join(' · '),
-                image: w.image,
-                work: w,
-              })
-            }
-          }
-          setRemote(picks.slice(0, 14))
-          setLoading(Object.values(states).some((x) => x.loading))
-        })
-        cancelRef.current = () => {
-          cancelled = true
-          stop()
-        }
-      } else {
-        const run = refType === 'figur' ? searchCharacters : searchPeople
-        run(q, (res: CharacterResult[], done: boolean) => {
-          if (cancelled) return
-          setRemote(
-            res.map((r) => ({
-              key: `${r.source}:${r.sourceId}`,
-              label: r.name,
-              sublabel: r.about,
-              image: r.image,
-            })),
-          )
-          if (done) setLoading(false)
-        })
-        cancelRef.current = () => {
-          cancelled = true
-        }
-      }
-    }, 320)
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [query, refType, castWork])
-
-  function addMany(list: CharacterResult[]) {
+  function add(list: NewItem[]) {
     let n = 0
     patch((x) => {
       let pos = Math.max(-1, ...x.items.filter((i) => (x.kind === 'tierlist' ? !i.tierId : true)).map((i) => i.position))
-      const fresh = list.filter((r) => !hasItem(x, 'figur', r.name, r.about, r.image))
+      const fresh = list.filter((r) => !hasItem(x, r.refType, r.label, r.sublabel, r.image))
       n = fresh.length
-      return {
-        ...x,
-        items: [...x.items, ...fresh.map((r) => ({ id: uid('ci_'), refType: 'figur' as const, label: r.name, sublabel: r.about, image: r.image, tierId: null, position: ++pos }))],
-      }
+      return { ...x, items: [...x.items, ...fresh.map((r) => ({ id: uid('ci_'), ...r, tierId: null, position: ++pos }))] }
     })
-    push(`${n} ${n === 1 ? 'Figur' : 'Figuren'} hinzugefügt`)
+    push(list.length === 1 ? `„${list[0]!.label}“ hinzugefügt` : `${n} ${n === 1 ? 'Figur' : 'Figuren'} hinzugefügt`)
   }
-
-  function addPick(p: Pick) {
-    const workId = p.workId ?? (p.work ? importWork(p.work) : undefined)
-    addItem(p.label, p.sublabel, workId, p.image)
-  }
-
-  function addItem(label: string, sublabel?: string, workId?: string, image?: string) {
-    patch((x) => {
-      if (hasItem(x, refType, label, sublabel, image)) return x
-      const maxPos = Math.max(
-        -1,
-        ...x.items.filter((i) => (x.kind === 'tierlist' ? !i.tierId : true)).map((i) => i.position),
-      )
-      return {
-        ...x,
-        items: [
-          ...x.items,
-          { id: uid('ci_'), refType, workId, label, sublabel, image, tierId: null, position: maxPos + 1 },
-        ],
-      }
-    })
-    push(`„${label}“ hinzugefügt`)
-  }
-
-  // Lokale Treffer zuerst, externe ohne Dubletten dahinter
-  const picks = useMemo(() => {
-    if (castWork) {
-      const nq = normTitle(query)
-      return Array.isArray(cast)
-        ? cast
-            .filter((r) => !nq || normTitle(`${r.name} ${r.about ?? ''}`).includes(nq))
-            .map((r): Pick => ({ key: `${r.source}:${r.sourceId}`, label: r.name, sublabel: r.about, image: r.image }))
-        : []
-    }
-    const seen = new Set(localPicks.map((p) => normTitle(p.label)))
-    return [...localPicks, ...remote.filter((p) => !seen.has(normTitle(p.label)))]
-  }, [localPicks, remote, castWork, cast, query])
-  const openFigures = castWork && Array.isArray(cast) ? cast.filter((r) => picks.some((p) => p.key === `${r.source}:${r.sourceId}`) && !hasItem(c, 'figur', r.name, r.about, r.image)) : []
-
-  const round = refType === 'figur' || refType === 'person'
 
   return (
-    <Modal title="Einträge hinzufügen" onClose={onClose} wide>
-      <div className="row" style={{ marginBottom: 12 }}>
-        {(Object.keys(REF_LABEL) as CollectionRefType[]).map((t) => (
-          <button
-            key={t}
-            className={`chip${refType === t ? ' on' : ''}`}
-            onClick={() => {
-              setRefType(t)
-              setCastWork(null)
-            }}
-          >
-            {REF_LABEL[t]}
-          </button>
-        ))}
-      </div>
-      <div className="search-box" style={{ padding: '9px 13px' }}>
-        <Icon name="search" size={17} />
-        <input
-          style={{ fontSize: 15 }}
-          placeholder={
-            castWork
-              ? `In den Figuren aus „${castWork.title}“ suchen …`
-              : refType === 'werk'
-              ? 'Werk suchen – eigener Katalog und alle Quellen …'
-              : refType === 'figur'
-                ? 'Figur oder Werk, z. B. „Walter White“ oder „Breaking Bad“ …'
-                : refType === 'person'
-                  ? 'Person suchen (Schauspiel, Regie, Sprecher:in, Autor:in) …'
-                  : 'Genre eintragen und Enter drücken …'
-          }
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && query.trim() && refType === 'genre') {
-              addItem(query.trim())
-              setQuery('')
-            }
-          }}
-          autoFocus
-        />
-        {loading && <span className="spinner" />}
-      </div>
-      <p className="faint" style={{ marginTop: 6 }}>
-        {refType === 'figur'
-          ? 'Figuren aus Filmen, Serien, Spielen, Anime, Manga und Visual Novels – nach Namen oder alle eines Werks. Quellen: TVmaze, TMDB, IGDB, Wikidata, AniList, MyAnimeList, VNDB.'
-          : refType === 'werk'
-            ? 'Treffer aus deinem Katalog stehen oben; externe Treffer werden beim Hinzufügen übernommen.'
-            : 'Fehlende Einträge kannst du unten frei ergänzen.'}
-      </p>
-
-      {castWork && (
-        <div className="row between" style={{ marginTop: 10, gap: 8 }}>
-          <span className="row" style={{ gap: 8, minWidth: 0 }}>
-            <button
-              className="btn xs"
-              onClick={() => {
-                setCastWork(null)
-                setQuery('')
-              }}
-            >
-              ← Zurück
-            </button>
-            <strong style={{ overflowWrap: 'anywhere' }}>Figuren aus „{castWork.title}“</strong>
-            {Array.isArray(cast) && <span className="faint">{cast.length}</span>}
-          </span>
-          {openFigures.length > 25 && (
-            <button className="btn xs" onClick={() => addMany(openFigures.slice(0, 20))} title="Die ersten 20 – Hauptfiguren stehen oben">
-              <Icon name="plus" size={11} /> Wichtigste 20
-            </button>
-          )}
-          {openFigures.length > 1 && (
-            <button
-              className="btn xs"
-              onClick={() => {
-                if (openFigures.length > 25 && !window.confirm(`Wirklich alle ${openFigures.length} Figuren hinzufügen?`)) return
-                addMany(openFigures)
-              }}
-            >
-              <Icon name="plus" size={11} /> Alle {openFigures.length} hinzufügen
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className="stack" style={{ marginTop: 12, maxHeight: 360, overflowY: 'auto', gap: 6 }}>
-        {castWork && cast === 'loading' && (
-          <span className="row muted" style={{ gap: 8 }}>
-            <span className="spinner" /> Figuren werden geladen …
-          </span>
-        )}
-        {castWork && (cast === 'error' || (Array.isArray(cast) && !cast.length)) && (
-          <p className="muted">
-            {cast === 'error' ? 'Die Figuren konnten gerade nicht geladen werden.' : 'Zu diesem Werk sind keine Figuren hinterlegt – such die Figur direkt beim Namen.'}
-          </p>
-        )}
-        {!castWork && castWorks.length > 0 && (
-          <div className="figure-works">
-            <span className="faint">{query.trim().length < 2 ? 'Alle Figuren aus einem deiner Werke:' : 'Alle Figuren aus:'}</span>
-            <div className="figure-works-list">
-              {castWorks.map((w) => (
-                <button key={`${w.external.source}:${w.external.id}`} className="figure-work" onClick={() => openCast(w)}>
-                  <Cover title={w.title} image={w.image} size="sm" />
-                  <span style={{ minWidth: 0 }}>
-                    <strong className="clamp-2">{w.title}</strong>
-                    <span className="faint">{[w.isCollection ? seriesKindLabel(w.type) : MEDIA_TYPE_LABEL[w.type], w.year].filter(Boolean).join(' · ')}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {picks.map((p) => {
-          const exists = hasItem(c, refType, p.label, p.sublabel, p.image)
-          return (
-            <div key={p.key} className="pick-row">
-              {p.image ? (
-                <img src={p.image} alt="" loading="lazy" className={`item-thumb${round ? ' round' : ''}`} />
-              ) : (
-                <Cover title={p.label} size="sm" />
-              )}
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <strong style={{ fontSize: 13.5 }}>{p.label}</strong>
-                {p.sublabel && <div className="faint">{p.sublabel}</div>}
-              </span>
-              {exists ? (
-                <span className="badge green"><Icon name="check" size={11} /> Drin</span>
-              ) : (
-                <button className="btn xs primary" onClick={() => addPick(p)}>
-                  <Icon name="plus" size={11} /> Hinzufügen
-                </button>
-              )}
-            </div>
-          )
-        })}
-        {query.trim() && !castWork && (
-          <button
-            className="btn sm"
-            onClick={() => {
-              addItem(query.trim())
-              setQuery('')
-            }}
-          >
-            <Icon name="plus" size={13} /> „{query.trim()}“ frei als {REF_LABEL[refType]} hinzufügen (ohne Bild)
-          </button>
-        )}
-      </div>
-      <div className="row" style={{ justifyContent: 'flex-end', marginTop: 14 }}>
-        <button className="btn" onClick={onClose}>Fertig</button>
-      </div>
-    </Modal>
+    <ItemPicker
+      title="Einträge hinzufügen"
+      has={(refType, label, sublabel, image) => hasItem(c, refType, label, sublabel, image)}
+      onAdd={add}
+      onClose={onClose}
+    />
   )
 }

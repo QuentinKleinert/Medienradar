@@ -11,6 +11,7 @@ import { expandWorkToSeries, hasSeasonMarker, parentSeriesOf } from '../lib/seri
 import { autoSplitExtras } from '../lib/extraParts'
 import { backLabel, canGoBack } from '../lib/nav'
 import { REVIEW_MAX } from '../lib/sharing'
+import BadgeGive from '../components/BadgeGive'
 import { AttachedExtraStatus, ExtrasCard, FilmSeriesOffer, MangaSeriesOffer, PartOfSeries, SubEntriesCard, UniverseCard } from '../components/SeriesExtras'
 import TitlePicker from '../components/TitlePicker'
 import RoutesEditor from '../components/RoutesEditor'
@@ -186,6 +187,7 @@ export default function WorkDetail() {
               >
                 <Icon name="star" size={14} /> {entry.favorite ? 'Favorit' : 'Als Favorit'}
               </button>
+              <BadgeGive work={work} />
               <button
                 className="btn sm danger"
                 onClick={() => {

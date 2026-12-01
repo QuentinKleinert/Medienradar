@@ -5,6 +5,7 @@
 
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { Stickers } from '../components/BadgeTile'
 import StatusSectionsEditor from '../components/StatusSectionsEditor'
 import WorkCard from '../components/WorkCard'
 import YearFilter from '../components/YearFilter'
@@ -38,6 +39,7 @@ function PosterTile({ entry, work, via, note }: Row & { note?: { text: string; c
       <span className="poster-title clamp-2">
         {entry.favorite && <span style={{ color: 'var(--amber)' }}>★ </span>}
         {work.title}
+        <Stickers workId={work.id} />
       </span>
       <span className="row" style={{ gap: 4 }}>
         <span className={`badge ${STATUS_CLS[entry.status]}`}>{STATUS_LABEL[entry.status]}</span>

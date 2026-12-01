@@ -226,8 +226,10 @@ function AiRecommend() {
   const [recs, setRecs] = useState<RecState[]>([])
 
   // Vorschläge für „stützt sich auf“: Favoriten, gut Bewertetes, Aktives
+  const badges = useStore((s) => s.profile.badges)
   const workSeeds = useMemo(() => {
-    return Object.values(entries)
+    const loved = (badges ?? []).flatMap((b) => b.items.filter((i) => i.refType === 'werk').map((i) => i.label))
+    const rest = Object.values(entries)
       .map((e) => ({ e, w: works[e.workId] }))
       .filter((x): x is { e: typeof x.e; w: Work } => !!x.w)
       .sort((a, b) => {
@@ -236,18 +238,20 @@ function AiRecommend() {
         return score(b) - score(a)
       })
       .map((x) => x.w.title)
+    return [...loved, ...rest]
       // Gleiche Titel nur einmal (z. B. Manga „Tokyo Ghoul“ und die Reihe „Tokyo Ghoul“)
       .filter((t, i, all) => all.indexOf(t) === i)
       .slice(0, 14)
-  }, [entries, works])
+  }, [entries, works, badges])
 
   // Charaktere aus deinen Sammlungen (z. B. Tierlisten)
   const characterSeeds = useMemo(() => {
     const names = new Set<string>()
+    for (const b of badges ?? []) for (const i of b.items) if (i.refType === 'figur') names.add(i.sublabel ? `${i.label} (${i.sublabel})` : i.label)
     for (const c of collections)
       for (const i of c.items) if (i.refType === 'figur') names.add(i.sublabel ? `${i.label} (${i.sublabel})` : i.label)
     return [...names].slice(0, 12)
-  }, [collections])
+  }, [collections, badges])
 
   function toggle(seed: string) {
     setSelected((s) => (s.includes(seed) ? s.filter((x) => x !== seed) : [...s, seed]))

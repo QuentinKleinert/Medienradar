@@ -4,6 +4,7 @@
 
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Stickers } from '../components/BadgeTile'
 import WorkCard from '../components/WorkCard'
 import YearFilter from '../components/YearFilter'
 import { parseRange, rangeKey } from '../lib/years'
@@ -57,7 +58,10 @@ function GalleryTile({ entry, work, via }: Row) {
         )}
         <span className={`gallery-status badge ${STATUS_CLS[entry.status]}`}>{STATUS_LABEL[entry.status]}</span>
       </div>
-      <div className="gallery-title clamp-2">{work.title}</div>
+      <div className="gallery-title clamp-2">
+        {work.title}
+        <Stickers workId={work.id} />
+      </div>
       {via && <div className="via-note clamp-2">{viaText(via)}</div>}
       <div className="gallery-meta">
         {work.year && <span>{work.year}</span>}

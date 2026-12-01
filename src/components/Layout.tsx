@@ -21,6 +21,7 @@ const NAV = [
   { to: '/freunde', label: 'Freunde', icon: 'users', section: null },
   { to: '/heute', label: 'Empfehlungen & KI', icon: 'sparkle', section: null },
   { to: '/statistik', label: 'Statistik', icon: 'chart', section: 'Du' },
+  { to: '/lieblinge', label: 'Lieblinge', icon: 'badge', section: null },
   { to: '/profil', label: 'Mein Profil', icon: 'user', section: null },
   { to: '/einstellungen', label: 'Einstellungen', icon: 'settings', section: null },
 ]

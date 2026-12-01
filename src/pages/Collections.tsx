@@ -6,6 +6,7 @@ import { useStore } from '../lib/store'
 import type { Collection, CollectionKind } from '../lib/types'
 import { COLLECTION_KIND_LABEL, VISIBILITY_LABEL } from '../lib/types'
 import { nowISO, uid } from '../lib/utils'
+import { badgeStyle } from '../components/BadgeTile'
 import { Empty, Icon, Modal } from '../components/ui'
 
 const KIND_INFO: Record<CollectionKind, { desc: string; example: string; icon: string }> = {
@@ -28,6 +29,7 @@ const KIND_INFO: Record<CollectionKind, { desc: string; example: string; icon: s
 
 export default function Collections() {
   const collections = useStore((s) => s.collections)
+  const badgeCount = useStore((s) => s.profile.badges?.length ?? 0)
   const [showCreate, setShowCreate] = useState(false)
 
   return (
@@ -45,6 +47,19 @@ export default function Collections() {
           <Icon name="plus" size={15} /> Neue Sammlung
         </button>
       </div>
+
+      <Link to="/lieblinge" className="card flat badge-link">
+        <span className="badge-medal small" style={badgeStyle('#f5b950')} aria-hidden>👑</span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <strong>Lieblinge</strong>
+          <span className="faint" style={{ display: 'block' }}>
+            {badgeCount
+              ? `${badgeCount} Abzeichen – was dir am meisten bedeutet`
+              : 'Abzeichen fürs Profil: Lieblingsanime, Lieblingscharakter, Geheimtipp …'}
+          </span>
+        </span>
+        <span className="faint">ansehen →</span>
+      </Link>
 
       {(['tierlist', 'ranking', 'stack'] as CollectionKind[]).map((kind) => {
         const items = collections.filter((c) => c.kind === kind)

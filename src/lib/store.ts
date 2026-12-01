@@ -16,6 +16,7 @@ import type {
   NewsItem,
   NewsSub,
   Profile,
+  ProfileBadge,
   SpoilerProfile,
   TrashItem,
   Universe,
@@ -105,7 +106,13 @@ interface Snapshot {
   >
 }
 
-const undoStack: Snapshot[] = []
+// Lieblinge: nur dieser eine Teil, damit ein Rückgängig nichts anderes zurückdreht
+interface BadgeSnapshot {
+  label: string
+  badges: ProfileBadge[] | undefined
+}
+
+const undoStack: (Snapshot | BadgeSnapshot)[] = []
 
 // ─── Hauptzustand ─────────────────────────────────────────────────────────
 
@@ -197,6 +204,7 @@ export interface DataState {
   setFeedConfig: (patch: Partial<FeedConfig>) => void
   setSpoilerProfile: (patch: Partial<SpoilerProfile>) => void
   setProfile: (patch: Partial<Profile>) => void
+  setBadges: (badges: ProfileBadge[], undoLabel?: string) => void
   saveFilter: (name: string, params: string) => void
   removeSavedFilter: (id: string) => void
   addImportReport: (r: ImportReport) => void
@@ -865,6 +873,13 @@ export const useStore = create<DataState>()(
       setSpoilerProfile: (patch) =>
         set((s) => ({ spoilerProfile: { ...s.spoilerProfile, ...patch } })),
       setProfile: (patch) => set((s) => ({ profile: { ...s.profile, ...patch } })),
+      setBadges: (badges, undoLabel) => {
+        if (undoLabel) {
+          undoStack.push({ label: undoLabel, badges: get().profile.badges })
+          if (undoStack.length > 25) undoStack.shift()
+        }
+        set((s) => ({ profile: { ...s.profile, badges: badges.length ? badges : undefined }, undoCount: undoStack.length }))
+      },
       saveFilter: (name, params) =>
         set((s) => ({
           savedFilters: [...s.savedFilters, { id: uid('f_'), name, params }],
@@ -878,7 +893,8 @@ export const useStore = create<DataState>()(
       undo: () => {
         const snap = undoStack.pop()
         if (!snap) return null
-        set({ ...snap.data, undoCount: undoStack.length })
+        if ('badges' in snap) set((s) => ({ profile: { ...s.profile, badges: snap.badges }, undoCount: undoStack.length }))
+        else set({ ...snap.data, undoCount: undoStack.length })
         return snap.label
       },
 

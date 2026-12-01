@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { allHints, tileBadges, viaText, type LinkedHit } from '../lib/libraryView'
+import { Stickers } from './BadgeTile'
 import HintsPopover from './HintsPopover'
 import { useStore } from '../lib/store'
 import { quickProgress } from '../lib/quickProgress'
@@ -77,6 +78,7 @@ export default function WorkCard({
                 <Icon name="star" size={13} />
               </span>
             )}
+            <Stickers workId={work.id} />
           </strong>
           {action}
         </div>
