@@ -8,6 +8,7 @@ import {
   searchAniListStaff,
   searchPopularPrefix,
 } from './api/anilist'
+import { searchFigures, searchGameCharacters, searchTmdbPeople } from './api/figures'
 import { searchBooks } from './api/googlebooks'
 import {
   fetchJikanEpisodes,
@@ -31,6 +32,7 @@ import { searchWikidata } from './api/wikidata'
 import type { Genre } from './genres'
 import { useStore } from './store'
 import type { CharacterResult, Work } from './types'
+import { normTitle } from './utils'
 import { hasRange, type YearRange } from './years'
 
 export type SearchCategory =
@@ -241,34 +243,56 @@ export function importWork(work: Work): string {
 
 // ─── Charakter- und Personensuche (für Sammlungen) ────────────────────────
 
-function mergeCharacters(lists: CharacterResult[][]): CharacterResult[] {
-  // Doppelte Namen (verschiedene Quellen) zusammenfassen – Bild bevorzugen
+// Wie gut passt der Name? Genau, beginnt so, enthält alle Wörter
+function nameRank(name: string, q: string): number {
+  const n = normTitle(name.replace(/\s*\([^)]*\)$/, ''))
+  const w = normTitle(q)
+  if (n === w) return 3
+  if (n.startsWith(`${w} `) || n.endsWith(` ${w}`)) return 2
+  return w.split(' ').every((x) => n.includes(x)) ? 1 : 0
+}
+
+function mergeCharacters(lists: CharacterResult[][], q: string): CharacterResult[] {
+  // Doppelte Namen zusammenfassen: AniList und MyAnimeList kennen dieselben Figuren.
+  // Aus verschiedenen Bereichen bleiben gleichnamige nebeneinander (Kratos aus God of
+  // War ↔ ein Anime-Kratos), sofern sie ein Bild haben
+  const family = (c: CharacterResult) => (c.source === 'jikan' ? 'anilist' : c.source)
   const byName = new Map<string, CharacterResult>()
   for (const c of lists.flat()) {
-    const key = c.name.toLowerCase()
+    const key = `${family(c)}|${c.name.toLowerCase()}`
     const existing = byName.get(key)
     if (!existing || (!existing.image && c.image)) byName.set(key, c)
   }
-  return [...byName.values()].slice(0, 18)
+  const pictured = new Set([...byName.values()].filter((c) => c.image).map((c) => c.name.toLowerCase()))
+  const plain = new Set<string>()
+  for (const [k, c] of [...byName]) {
+    const n = c.name.toLowerCase()
+    if (!c.image && (pictured.has(n) || plain.has(n))) byName.delete(k)
+    else if (!c.image) plain.add(n)
+  }
+  // Passende Namen zuerst (sonst stehen bei „Walter White“ lauter andere Walter oben)
+  return [...byName.values()].map((c, i) => ({ c, i, r: nameRank(c.name, q) })).sort((a, b) => b.r - a.r || Number(!!b.c.image) - Number(!!a.c.image) || a.i - b.i).map((x) => x.c).slice(0, 36)
 }
 
 // Ruft onUpdate auf, sobald eine Quelle geantwortet hat – eine langsame
 // oder ausgefallene Quelle hält die anderen nicht auf.
 function progressive(
+  q: string,
   runs: Promise<CharacterResult[]>[],
   onUpdate: (results: CharacterResult[], done: boolean) => void,
 ): void {
   const lists: CharacterResult[][] = runs.map(() => [])
   let open = runs.length
   runs.forEach((run, i) => {
-    run
+    // Eine hängende Quelle soll die Suche nicht endlos drehen lassen
+    withTimeout(run)
       .then((res) => {
         lists[i] = res
       })
       .catch(() => undefined)
       .finally(() => {
         open--
-        onUpdate(mergeCharacters(lists), open === 0)
+        onUpdate(mergeCharacters(lists, q), open === 0)
       })
   })
 }
@@ -277,13 +301,13 @@ export function searchCharacters(
   q: string,
   onUpdate: (results: CharacterResult[], done: boolean) => void,
 ): void {
-  // AniList zuerst: bei gleichem Namen gewinnt der erste Eintrag mit Bild
-  progressive([searchAniListCharacters(q), searchJikanCharacters(q), searchVndbCharacters(q)], onUpdate)
+  // Bei gleichem Namen gewinnt der erste Eintrag mit Bild
+  progressive(q, [searchFigures(q), searchAniListCharacters(q), searchJikanCharacters(q), searchGameCharacters(q), searchVndbCharacters(q)], onUpdate)
 }
 
 export function searchPeople(
   q: string,
   onUpdate: (results: CharacterResult[], done: boolean) => void,
 ): void {
-  progressive([searchJikanPeople(q), searchAniListStaff(q)], onUpdate)
+  progressive(q, [searchTmdbPeople(q), searchJikanPeople(q), searchAniListStaff(q)], onUpdate)
 }

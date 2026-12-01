@@ -780,3 +780,29 @@ export async function fetchAniListUser(name: string): Promise<{ anime: unknown; 
     throw new Error('AniList antwortet gerade nicht – bitte später noch einmal.')
   }
 }
+
+// ─── Figuren eines Werks (Sammlungen) ─────────────────────────────────────
+
+const CAST_QUERY = `query ($id: Int, $idMal: Int, $type: MediaType, $page: Int) {
+  Media(id: $id, idMal: $idMal, type: $type) {
+    characters(sort: [ROLE, RELEVANCE, ID], page: $page, perPage: 25) {
+      pageInfo { hasNextPage }
+      nodes { id name { full } image { large } siteUrl }
+    }
+  }
+}`
+
+export async function fetchAniListCast(q: { id?: number; idMal?: number; manga?: boolean }, title: string): Promise<CharacterResult[]> {
+  const out: CharacterResult[] = []
+  for (let page = 1; page <= 3; page++) {
+    const d = await gql<{ Media: { characters: { pageInfo: { hasNextPage: boolean }; nodes: AniCharacter[] } } }>(CAST_QUERY, {
+      id: q.id,
+      idMal: q.idMal,
+      type: q.idMal ? (q.manga ? 'MANGA' : 'ANIME') : undefined,
+      page,
+    })
+    for (const c of d.Media.characters.nodes) out.push({ source: 'anilist', sourceId: String(c.id), name: c.name.full, image: c.image?.large, about: title, url: c.siteUrl })
+    if (!d.Media.characters.pageInfo.hasNextPage) break
+  }
+  return out
+}

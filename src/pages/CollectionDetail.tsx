@@ -13,7 +13,12 @@ import {
   searchPeople,
   type SourceState,
 } from '../lib/search'
-import { searchAniListCharacters, searchAniListStaff } from '../lib/api/anilist'
+import { searchAniListCharacters, searchAniListStaff, searchPopularPrefix } from '../lib/api/anilist'
+import { CAST_TYPES, castOf } from '../lib/api/figures'
+import { searchIgdb } from '../lib/api/proxied'
+import { searchTmdb } from '../lib/api/tmdb'
+import { searchShows } from '../lib/api/tvmaze'
+import { titleKeys, titleMatch } from '../lib/searchRank'
 import { useAuth } from '../lib/auth'
 import {
   isStrongToken,
@@ -796,6 +801,17 @@ interface Pick {
   workId?: string // bereits im Katalog
 }
 
+// Schon in der Sammlung? Gleichnamige Figuren aus verschiedenen Werken
+// (Joker aus Batman ↔ Persona 5) sind verschiedene Einträge
+function hasItem(c: Collection, refType: CollectionRefType, label: string, sublabel?: string, image?: string): boolean {
+  return c.items.some(
+    (i) =>
+      i.refType === refType &&
+      i.label === label &&
+      (refType !== 'figur' || !i.sublabel || !sublabel || i.sublabel === sublabel || (!!image && i.image === image)),
+  )
+}
+
 function AddItemsModal({
   c,
   patch,
@@ -812,6 +828,72 @@ function AddItemsModal({
   const [remote, setRemote] = useState<Pick[]>([])
   const [loading, setLoading] = useState(false)
   const cancelRef = useRef<(() => void) | null>(null)
+  // Figuren: Werke zur Eingabe („Breaking Bad“) und die geöffnete Figurenliste
+  const entries = useStore((s) => s.entries)
+  const [workHits, setWorkHits] = useState<Work[]>([])
+  const [castWork, setCastWork] = useState<Work | null>(null)
+  const [cast, setCast] = useState<CharacterResult[] | 'loading' | 'error'>('loading')
+
+  // Werke, deren Figuren man sich zeigen lassen kann: erst die eigenen
+  const castWorks = useMemo<Work[]>(() => {
+    if (refType !== 'figur') return []
+    const nq = normTitle(query)
+    const usable = (w: Work) => CAST_TYPES.includes(w.type) && !!w.external.id && w.external.source !== 'manuell' && !(w.isCollection && w.external.source !== 'tmdb')
+    if (nq.length < 2) {
+      return Object.values(entries)
+        .filter((e) => works[e.workId] && usable(works[e.workId]!) && !e.parentWorkId)
+        .sort((a, b) => (b.lastActivity ?? b.addedAt).localeCompare(a.lastActivity ?? a.addedAt))
+        .slice(0, 6)
+        .map((e) => works[e.workId]!)
+    }
+    const own = Object.values(works)
+      .filter((w) => usable(w) && (titleMatch(query, titleKeys(w)) >= 2 || (entries[w.id] && normTitle(w.title).includes(nq))))
+      .sort((a, b) => Number(!!entries[b.id]) - Number(!!entries[a.id]) || titleMatch(query, titleKeys(b)) - titleMatch(query, titleKeys(a)))
+      .slice(0, 4)
+    const same = (a: Work, b: Work) => a.type === b.type && titleKeys(a).some((k) => titleKeys(b).includes(k)) && (!a.year || !b.year || Math.abs(a.year - b.year) <= 1)
+    return [...own, ...workHits.filter((w) => !own.some((o) => same(o, w)))].slice(0, 6)
+  }, [refType, query, works, entries, workHits])
+
+  useEffect(() => {
+    setWorkHits([])
+    const q = query.trim()
+    if (refType !== 'figur' || castWork || q.length < 3) return
+    let cancelled = false
+    const timer = setTimeout(() => {
+      const add = (run: Promise<Work[]>, n: number) =>
+        run
+          .then((list) => {
+            if (cancelled) return
+            // Bekannte Werke – Unbekanntes nur, wenn es genau so heißt
+            const fit = list
+              .filter((w) => CAST_TYPES.includes(w.type) && (titleMatch(q, titleKeys(w)) === 3 || (titleMatch(q, titleKeys(w)) === 2 && (w.fame ?? 0) >= 2)))
+              .sort((a, b) => (b.fame ?? 0) - (a.fame ?? 0))
+              .filter((w, i, l) => i === 0 || (w.fame ?? 0) >= 2 || ((l[0]!.fame ?? 0) < 2 && i < 2))
+              .slice(0, n)
+            // Bekannte zuerst
+            setWorkHits((l) => [...l, ...fit].sort((a, b) => titleMatch(q, titleKeys(b)) + (b.fame ?? 0) - titleMatch(q, titleKeys(a)) - (a.fame ?? 0)))
+          })
+          .catch(() => undefined)
+      void add(searchShows(q), 3)
+      void add(searchTmdb(q).then((l) => l.filter((w) => w.type === 'film')), 4)
+      void add(searchPopularPrefix(q), 3)
+      void add(searchIgdb(q), 2)
+    }, 350)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [query, refType, castWork])
+
+  // Figurenliste eines Werks öffnen
+  function openCast(w: Work) {
+    setCastWork(w)
+    setQuery('')
+    setCast('loading')
+    castOf(w)
+      .then((l) => setCast(l))
+      .catch(() => setCast('error'))
+  }
 
   // Treffer aus dem eigenen Katalog (sofort)
   const localPicks = useMemo<Pick[]>(() => {
@@ -844,7 +926,7 @@ function AddItemsModal({
     cancelRef.current?.()
     setRemote([])
     const q = query.trim()
-    if (q.length < 2 || refType === 'genre') {
+    if (q.length < 2 || refType === 'genre' || castWork) {
       setLoading(false)
       return
     }
@@ -902,7 +984,21 @@ function AddItemsModal({
       cancelled = true
       clearTimeout(timer)
     }
-  }, [query, refType])
+  }, [query, refType, castWork])
+
+  function addMany(list: CharacterResult[]) {
+    let n = 0
+    patch((x) => {
+      let pos = Math.max(-1, ...x.items.filter((i) => (x.kind === 'tierlist' ? !i.tierId : true)).map((i) => i.position))
+      const fresh = list.filter((r) => !hasItem(x, 'figur', r.name, r.about, r.image))
+      n = fresh.length
+      return {
+        ...x,
+        items: [...x.items, ...fresh.map((r) => ({ id: uid('ci_'), refType: 'figur' as const, label: r.name, sublabel: r.about, image: r.image, tierId: null, position: ++pos }))],
+      }
+    })
+    push(`${n} ${n === 1 ? 'Figur' : 'Figuren'} hinzugefügt`)
+  }
 
   function addPick(p: Pick) {
     const workId = p.workId ?? (p.work ? importWork(p.work) : undefined)
@@ -911,7 +1007,7 @@ function AddItemsModal({
 
   function addItem(label: string, sublabel?: string, workId?: string, image?: string) {
     patch((x) => {
-      if (x.items.some((i) => i.label === label && i.refType === refType)) return x
+      if (hasItem(x, refType, label, sublabel, image)) return x
       const maxPos = Math.max(
         -1,
         ...x.items.filter((i) => (x.kind === 'tierlist' ? !i.tierId : true)).map((i) => i.position),
@@ -929,9 +1025,18 @@ function AddItemsModal({
 
   // Lokale Treffer zuerst, externe ohne Dubletten dahinter
   const picks = useMemo(() => {
+    if (castWork) {
+      const nq = normTitle(query)
+      return Array.isArray(cast)
+        ? cast
+            .filter((r) => !nq || normTitle(`${r.name} ${r.about ?? ''}`).includes(nq))
+            .map((r): Pick => ({ key: `${r.source}:${r.sourceId}`, label: r.name, sublabel: r.about, image: r.image }))
+        : []
+    }
     const seen = new Set(localPicks.map((p) => normTitle(p.label)))
     return [...localPicks, ...remote.filter((p) => !seen.has(normTitle(p.label)))]
-  }, [localPicks, remote])
+  }, [localPicks, remote, castWork, cast, query])
+  const openFigures = castWork && Array.isArray(cast) ? cast.filter((r) => picks.some((p) => p.key === `${r.source}:${r.sourceId}`) && !hasItem(c, 'figur', r.name, r.about, r.image)) : []
 
   const round = refType === 'figur' || refType === 'person'
 
@@ -939,7 +1044,14 @@ function AddItemsModal({
     <Modal title="Einträge hinzufügen" onClose={onClose} wide>
       <div className="row" style={{ marginBottom: 12 }}>
         {(Object.keys(REF_LABEL) as CollectionRefType[]).map((t) => (
-          <button key={t} className={`chip${refType === t ? ' on' : ''}`} onClick={() => setRefType(t)}>
+          <button
+            key={t}
+            className={`chip${refType === t ? ' on' : ''}`}
+            onClick={() => {
+              setRefType(t)
+              setCastWork(null)
+            }}
+          >
             {REF_LABEL[t]}
           </button>
         ))}
@@ -949,12 +1061,14 @@ function AddItemsModal({
         <input
           style={{ fontSize: 15 }}
           placeholder={
-            refType === 'werk'
+            castWork
+              ? `In den Figuren aus „${castWork.title}“ suchen …`
+              : refType === 'werk'
               ? 'Werk suchen – eigener Katalog und alle Quellen …'
               : refType === 'figur'
-                ? 'Charakter suchen, z. B. „Levi“ oder „Saber“ …'
+                ? 'Figur oder Werk, z. B. „Walter White“ oder „Breaking Bad“ …'
                 : refType === 'person'
-                  ? 'Person suchen (Sprecher:in, Regie, Autor:in) …'
+                  ? 'Person suchen (Schauspiel, Regie, Sprecher:in, Autor:in) …'
                   : 'Genre eintragen und Enter drücken …'
           }
           value={query}
@@ -971,15 +1085,75 @@ function AddItemsModal({
       </div>
       <p className="faint" style={{ marginTop: 6 }}>
         {refType === 'figur'
-          ? 'Charaktere mit Bild aus MyAnimeList, AniList und VNDB.'
+          ? 'Figuren aus Filmen, Serien, Spielen, Anime, Manga und Visual Novels – nach Namen oder alle eines Werks. Quellen: TVmaze, TMDB, IGDB, Wikidata, AniList, MyAnimeList, VNDB.'
           : refType === 'werk'
             ? 'Treffer aus deinem Katalog stehen oben; externe Treffer werden beim Hinzufügen übernommen.'
             : 'Fehlende Einträge kannst du unten frei ergänzen.'}
       </p>
 
+      {castWork && (
+        <div className="row between" style={{ marginTop: 10, gap: 8 }}>
+          <span className="row" style={{ gap: 8, minWidth: 0 }}>
+            <button
+              className="btn xs"
+              onClick={() => {
+                setCastWork(null)
+                setQuery('')
+              }}
+            >
+              ← Zurück
+            </button>
+            <strong style={{ overflowWrap: 'anywhere' }}>Figuren aus „{castWork.title}“</strong>
+            {Array.isArray(cast) && <span className="faint">{cast.length}</span>}
+          </span>
+          {openFigures.length > 25 && (
+            <button className="btn xs" onClick={() => addMany(openFigures.slice(0, 20))} title="Die ersten 20 – Hauptfiguren stehen oben">
+              <Icon name="plus" size={11} /> Wichtigste 20
+            </button>
+          )}
+          {openFigures.length > 1 && (
+            <button
+              className="btn xs"
+              onClick={() => {
+                if (openFigures.length > 25 && !window.confirm(`Wirklich alle ${openFigures.length} Figuren hinzufügen?`)) return
+                addMany(openFigures)
+              }}
+            >
+              <Icon name="plus" size={11} /> Alle {openFigures.length} hinzufügen
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="stack" style={{ marginTop: 12, maxHeight: 360, overflowY: 'auto', gap: 6 }}>
+        {castWork && cast === 'loading' && (
+          <span className="row muted" style={{ gap: 8 }}>
+            <span className="spinner" /> Figuren werden geladen …
+          </span>
+        )}
+        {castWork && (cast === 'error' || (Array.isArray(cast) && !cast.length)) && (
+          <p className="muted">
+            {cast === 'error' ? 'Die Figuren konnten gerade nicht geladen werden.' : 'Zu diesem Werk sind keine Figuren hinterlegt – such die Figur direkt beim Namen.'}
+          </p>
+        )}
+        {!castWork && castWorks.length > 0 && (
+          <div className="figure-works">
+            <span className="faint">{query.trim().length < 2 ? 'Alle Figuren aus einem deiner Werke:' : 'Alle Figuren aus:'}</span>
+            <div className="figure-works-list">
+              {castWorks.map((w) => (
+                <button key={`${w.external.source}:${w.external.id}`} className="figure-work" onClick={() => openCast(w)}>
+                  <Cover title={w.title} image={w.image} size="sm" />
+                  <span style={{ minWidth: 0 }}>
+                    <strong className="clamp-2">{w.title}</strong>
+                    <span className="faint">{[w.isCollection ? seriesKindLabel(w.type) : MEDIA_TYPE_LABEL[w.type], w.year].filter(Boolean).join(' · ')}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {picks.map((p) => {
-          const exists = c.items.some((i) => i.label === p.label && i.refType === refType)
+          const exists = hasItem(c, refType, p.label, p.sublabel, p.image)
           return (
             <div key={p.key} className="pick-row">
               {p.image ? (
@@ -1001,7 +1175,7 @@ function AddItemsModal({
             </div>
           )
         })}
-        {query.trim() && (
+        {query.trim() && !castWork && (
           <button
             className="btn sm"
             onClick={() => {

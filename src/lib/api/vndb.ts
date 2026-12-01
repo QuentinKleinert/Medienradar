@@ -151,3 +151,19 @@ export async function browseVndb(
   const data: { results?: VNDBVn[]; more?: boolean } = await res.json()
   return { works: (data.results ?? []).map((v) => withGenres(mapVn(v), genres)), hasMore: !!data.more }
 }
+
+// Figuren einer Visual Novel (Sammlungen)
+export async function vndbCast(vnId: string, title: string): Promise<CharacterResult[]> {
+  const res = await fetch(`${BASE}/character`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ filters: ['vn', '=', ['id', '=', vnId]], fields: 'name, image.url, image.sexual, vns.id, vns.role', results: 100 }),
+  })
+  if (!res.ok) throw new Error(`VNDB-Fehler (${res.status})`)
+  const data: { results?: (VNDBChar & { vns?: { id: string; role: string }[] })[] } = await res.json()
+  const RANK = ['main', 'primary', 'side', 'appears']
+  const role = (c: { vns?: { id: string; role: string }[] }) => RANK.indexOf(c.vns?.find((v) => v.id === vnId)?.role ?? 'appears')
+  return (data.results ?? [])
+    .sort((a, b) => role(a) - role(b))
+    .map((c) => ({ source: 'vndb' as const, sourceId: c.id, name: c.name, image: c.image && (c.image.sexual ?? 0) <= 0.5 ? c.image.url : undefined, about: title, url: `https://vndb.org/${c.id}` }))
+}

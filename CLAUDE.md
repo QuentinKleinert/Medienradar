@@ -24,7 +24,7 @@ https://medienradar.vercel.app. Alle Funktionen und die Architektur stehen in `R
 - Prüfen: `npx tsc -b`, `npm run build`. Im fertigen `dist` darf der Testserver (`54399`) nicht vorkommen.
 - Veröffentlichen: `npm run deploy` (braucht Anmeldung bei Vercel), danach auf der Live-Adresse prüfen.
 - Server: Supabase-Projekt `mqyucvgccfoauxclnoxn`. Funktionen in `supabase/functions`
-  (`media-proxy`, `import-lookup`, `ai`, `speech`, `feeds` mit verify_jwt; `profile` ohne), Datenbank-Aufbau in
+  (`media-proxy`, `import-lookup`, `figuren`, `ai`, `speech`, `feeds` mit verify_jwt; `profile` ohne), Datenbank-Aufbau in
   `supabase/migrations`. Einspielen über den Supabase-Connector, danach die Datei hier mitpflegen.
 - Testen ohne echte Daten: `.claude/launch.json` → `testserver` und `medienradar-test`
   (Port 5174). Helfer: `dev/helfer.js`, Testkonten legt `dev/testserver.mjs` selbst an.

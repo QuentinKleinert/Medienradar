@@ -435,6 +435,15 @@ Open Library, Wikidata, E-Mail/Passwort-Login.
 - **Nachrichten** – RSS-Feeds (GameStar, FILMSTARTS, Anime2You, erweiterbar),
   abgeglichen mit deinen News-Abos; optional KI-Zusammenfassung mit
   Fehltreffer-Erkennung.
+- **Figuren und Personen in Sammlungen** (`src/lib/api/figures.ts`, Server-Funktion `figuren`) –
+  Figuren aus Filmen, Serien, Spielen, Anime, Manga und Visual Novels, auf zwei Wegen:
+  - *Nach Namen* („Walter White“, „Joker“): Wikidata kennt die Figur und ihre Werke, das Bild
+    kommt aus der Besetzung bei TVmaze (Figurenbild) oder TMDB (Darsteller). Mehrere Darsteller
+    ergeben eigene Treffer („Joker (Heath Ledger)“). Dazu IGDB, AniList, MyAnimeList und VNDB.
+  - *Alle eines Werks*: Werk antippen → Figurenliste mit Filter, „Wichtigste 20“ und „Alle
+    hinzufügen“ (`castOf`; Filmreihen fassen die Teile zusammen). Animationsfilme zeigen das
+    Cover statt des Fotos der Stimme. Für Bücher und Comics gibt es keine Figurenlisten.
+  - Personen (Schauspiel, Regie …) kommen zusätzlich von TMDB.
 - **KI-Empfehlungen** – auf Basis ausgewählter Werke, Charaktere und eines
   Wunsches; Vorschläge werden in den Katalogquellen nachgeschlagen.
 - **Sammlungen** – Tierlisten, Rankings (beide per Drag-and-drop), Stacks mit
