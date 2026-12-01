@@ -4,6 +4,7 @@
 // auch Fortschritt je Staffel, Extras, Teile, Meilensteine, Routen, Ziele und
 // Checklisten. Private Notizen und Tagebuch nur auf Wunsch.
 
+import { collectionLines } from './collectionText'
 import { useStore } from './store'
 import type { Episode, LibraryEntry, MediaType, Work } from './types'
 import { MEDIA_TYPE_LABEL, STATUS_LABEL } from './types'
@@ -39,10 +40,8 @@ const PLURAL: Record<MediaType, string> = {
   comic: 'Comics',
 }
 
-const oneLine = (t: string, max = 600) => {
-  const s = t.replace(/\s*\n+\s*/g, ' ').trim()
-  return s.length > max ? `${s.slice(0, max - 1)}…` : s
-}
+// Absätze zusammenziehen (eine Zeile je Angabe) – gekürzt wird hier nichts
+const oneLine = (t: string) => t.replace(/\s*\n+\s*/g, ' ').trim()
 
 // „1–4, 7, 9–12“
 function ranges(nums: number[]): string {
@@ -136,7 +135,7 @@ function entryText(
 
   if (entry.startDate || entry.endDate)
     sub(`Zeitraum: ${entry.startDate ? `ab ${formatDate(entry.startDate)}` : ''}${entry.startDate && entry.endDate ? ' ' : ''}${entry.endDate ? `bis ${formatDate(entry.endDate)}` : ''}`)
-  if (entry.review?.trim()) sub(`Meine Meinung: „${oneLine(entry.review, 800)}“`)
+  if (entry.review?.trim()) sub(`Meine Meinung: „${oneLine(entry.review)}“`)
   const wait = waitingReason(work, entry)
   if (wait) sub(`Wartet auf: ${wait}`)
   if (entry.planNote?.trim()) sub(`Vorhaben: ${oneLine(entry.planNote)}`)
@@ -169,7 +168,7 @@ function entryText(
     const req = g.items.filter((i) => i.required)
     const items = g.items.map((i) => `${i.done ? '✓' : '☐'} ${i.text}${i.required ? '' : ' (optional)'}`)
     sub(
-      `Abschlussziel${g.description ? `: ${oneLine(g.description, 300)}` : ''}${
+      `Abschlussziel${g.description ? `: ${oneLine(g.description)}` : ''}${
         g.items.length ? ` · Checkliste ${req.filter((i) => i.done).length}/${req.length} Pflichtpunkte: ${items.join('; ')}` : ''
       }`,
     )
@@ -177,13 +176,13 @@ function entryText(
   if (entry.reentry && (entry.reentry.lastState || entry.reentry.nextGoal))
     sub(
       `Wiedereinstieg: ${[
-        entry.reentry.lastState ? `zuletzt ${oneLine(entry.reentry.lastState, 200).replace(/[.\s]+$/, '')}` : '',
-        entry.reentry.nextGoal ? `als Nächstes ${oneLine(entry.reentry.nextGoal, 200).replace(/[.\s]+$/, '')}` : '',
+        entry.reentry.lastState ? `zuletzt ${oneLine(entry.reentry.lastState).replace(/[.\s]+$/, '')}` : '',
+        entry.reentry.nextGoal ? `als Nächstes ${oneLine(entry.reentry.nextGoal).replace(/[.\s]+$/, '')}` : '',
       ]
         .filter(Boolean)
         .join(', ')}`,
     )
-  if (entry.spoilerKnownNote?.trim()) sub(`Mein Wissensstand (bitte nichts darüber hinaus spoilern): ${oneLine(entry.spoilerKnownNote, 300)}`)
+  if (entry.spoilerKnownNote?.trim()) sub(`Mein Wissensstand (bitte nichts darüber hinaus spoilern): ${oneLine(entry.spoilerKnownNote)}`)
   const planned = plannedParts(work, entry, all.entries, all.works).filter((p) => p.kind !== 'staffel' && p.kind !== 'extra')
   for (const p of planned) if (p.kind !== 'teil') sub(p.text)
   if (entry.excludedParts?.length)
@@ -193,9 +192,9 @@ function entryText(
         .join(', ')}`,
     )
   if (entry.tags.length) sub(`Tags: ${entry.tags.join(', ')}`)
-  if (opts.notes && entry.notes?.trim()) sub(`Private Notiz: ${oneLine(entry.notes, 500)}`)
+  if (opts.notes && entry.notes?.trim()) sub(`Private Notiz: ${oneLine(entry.notes)}`)
   if (opts.diary && entry.diary.length)
-    for (const d of entry.diary.slice(-5)) sub(`Tagebuch ${formatDate(d.date)}: ${oneLine(d.text, 300)}${d.moment ? ` (Lieblingsmoment: ${oneLine(d.moment, 120)})` : ''}`)
+    for (const d of entry.diary.slice(-5)) sub(`Tagebuch ${formatDate(d.date)}: ${oneLine(d.text)}${d.moment ? ` (Lieblingsmoment: ${oneLine(d.moment)})` : ''}`)
 
   // Teile der Reihe, Ableger, Remakes … mit eigenem Stand
   const subs = subEntriesOf(work.id, all.entries).filter((e) => all.works[e.workId])
@@ -234,20 +233,7 @@ export function fullLibraryText(opts: { notes?: boolean; diary?: boolean } = {})
 
   if (s.collections.length) {
     lines.push('', '## Meine Sammlungen')
-    for (const c of s.collections) {
-      lines.push('', `### ${c.title}${c.description ? ` – ${oneLine(c.description, 200)}` : ''}`)
-      const sorted = [...c.items].sort((a, b) => a.position - b.position)
-      if (c.kind === 'tierlist') {
-        for (const t of c.tiers) {
-          const names = sorted.filter((i) => i.tierId === t.id).map((i) => i.label)
-          if (names.length) lines.push(`- Stufe ${t.name}: ${names.join(', ')}`)
-        }
-      } else if (c.kind === 'ranking') {
-        sorted.forEach((i, idx) => lines.push(`${idx + 1}. ${i.label}${i.reason ? ` – ${i.reason}` : ''}`))
-      } else {
-        for (const i of sorted) lines.push(`- ${i.label}${i.sublabel ? ` (${i.sublabel})` : ''}`)
-      }
-    }
+    for (const c of s.collections) lines.push('', ...collectionLines(c, { pool: true }))
   }
   return lines.join('\n')
 }

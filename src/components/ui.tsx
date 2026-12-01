@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import type { MediaType, Reliability, ReleaseStatus, EntryStatus } from '../lib/types'
 import {
   MEDIA_TYPE_LABEL,
@@ -227,6 +227,31 @@ export function Modal({
       </div>
     </div>
   )
+}
+
+// ─── Textfeld, das mit dem Text mitwächst ────────────────────────────────
+
+export function AutoTextarea({ style, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const fit = () => {
+      el.style.height = 'auto'
+      el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
+    }
+    fit()
+    // Andere Breite (Drehen, Fenster) = anderer Umbruch
+    let width = el.clientWidth
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth === width) return
+      width = el.clientWidth
+      fit()
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [props.value])
+  return <textarea ref={ref} rows={1} {...props} style={{ resize: 'none', overflow: 'hidden', ...style }} />
 }
 
 // ─── Switch ───────────────────────────────────────────────────────────────

@@ -398,7 +398,10 @@ export interface CollectionItem {
   image?: string // Cover bzw. Charakterbild aus der Quelle
   tierId?: string | null // null = noch nicht eingeordnet (Tierliste)
   position: number
-  reason?: string // Begründung pro Platz (Ranking)
+  reason?: string // Begründung bzw. Anmerkung (im Ranking: pro Platz)
+  // Name und Untertitel aus der Suche, sobald du sie selbst geändert hast –
+  // zum Zurücksetzen und damit die Suche den Eintrag als „Drin“ erkennt
+  original?: { label: string; sublabel?: string }
   tiedWithPrev?: boolean // gleicher Platz wie Vorgänger
 }
 

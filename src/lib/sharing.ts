@@ -4,6 +4,7 @@
 // dazu: Eine geteilte Tierliste legt nie die private Bibliothek offen.
 
 import { localStateBelongsTo, useAuth } from './auth'
+import { collectionLines } from './collectionText'
 import { useStore } from './store'
 import { supabase, SUPABASE_URL } from './supabase'
 import type {
@@ -19,7 +20,7 @@ import type {
   Work,
 } from './types'
 import { SECTION_DEFS, sectionPrefOf, type SectionPrefs } from './statusSections'
-import { COLLECTION_KIND_LABEL, MEDIA_TYPE_LABEL, STATUS_LABEL } from './types'
+import { MEDIA_TYPE_LABEL, STATUS_LABEL } from './types'
 import {
   approxText,
   announcedSeasons,
@@ -433,7 +434,7 @@ export function buildProfileSnapshot(audience: ProfileAudience = 'link'): Profil
                     group: x.subGroup?.trim() || undefined,
                     status: x.status,
                     rating: x.rating,
-                    review: x.review?.trim() ? x.review.trim().slice(0, 600) : undefined,
+                    review: x.review?.trim() ? x.review.trim().slice(0, REVIEW_MAX) : undefined,
                   }))
                 : undefined,
               routes: routesSummary(e.routes),
@@ -529,7 +530,7 @@ export function profileToText(p: ProfileSnapshot): string {
       if (i.details?.review) {
         // Eine Zeile je Werk – Absätze im Text zusammenziehen
         const r = i.details.review.replace(/\s*\n+\s*/g, ' ')
-        parts.push(`meine Meinung: „${r.length > 400 ? `${r.slice(0, 399)}…` : r}“`)
+        parts.push(`meine Meinung: „${r}“`)
       }
       if (i.details?.tags?.length) parts.push(`Tags: ${i.details.tags.join(', ')}`)
       if (i.startDate || i.endDate)
@@ -561,23 +562,7 @@ export function profileToText(p: ProfileSnapshot): string {
 
   if (p.collections.length) {
     lines.push('', '## Sammlungen')
-    for (const c of p.collections) {
-      lines.push('', `### ${COLLECTION_KIND_LABEL[c.kind]}: ${c.title}`)
-      if (c.description) lines.push(c.description)
-      const sorted = [...c.items].sort((a, b) => a.position - b.position)
-      if (c.kind === 'tierlist') {
-        for (const t of c.tiers) {
-          const names = sorted.filter((i) => i.tierId === t.id).map((i) => i.label)
-          if (names.length) lines.push(`- Stufe ${t.name}: ${names.join(', ')}`)
-        }
-      } else if (c.kind === 'ranking') {
-        sorted.forEach((i, idx) => {
-          lines.push(`${idx + 1}. ${i.label}${i.reason ? ` – ${i.reason}` : ''}`)
-        })
-      } else {
-        for (const i of sorted) lines.push(`- ${i.label}${i.sublabel ? ` (${i.sublabel})` : ''}`)
-      }
-    }
+    for (const c of p.collections) lines.push('', ...collectionLines(c))
   }
 
   if (p.diary.length) {

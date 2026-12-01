@@ -304,7 +304,8 @@ export default function ProfilePreview() {
                 <p className="faint" style={{ margin: '4px 0 8px' }}>
                   Assistenten können die normale Profilseite meist nicht lesen. Dieser
                   zweite Link liefert dasselbe Profil als reinen Text – oder du fügst
-                  den Text direkt in den Chat ein.
+                  den Text direkt in den Chat ein. Enthält nur, was du freigegeben hast;
+                  der Link bleibt von selbst aktuell. Mehr steht in „Alles für meine KI“.
                 </p>
                 <div className="row" style={{ gap: 6 }}>
                   <button
@@ -321,7 +322,7 @@ export default function ProfilePreview() {
                   <button
                     className="btn sm"
                     onClick={async () => {
-                      if (await copyText(snap.text)) push('Profil als Text kopiert – direkt in den Chat einfügen')
+                      if (await copyText(linkSnap.text)) push('Profil als Text kopiert – direkt in den Chat einfügen')
                       else push('Kopieren nicht möglich – Text unter „Textfassung ansehen“ markieren und kopieren')
                     }}
                   >
@@ -415,7 +416,7 @@ export default function ProfilePreview() {
         <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>
           Textfassung ansehen – genau das bekommt ein KI-Assistent
         </summary>
-        <pre className="profile-text">{snap.text}</pre>
+        <pre className="profile-text">{shared ? linkSnap.text : snap.text}</pre>
       </details>
 
       <div className="row between" style={{ gap: 8, marginBottom: 12 }}>
@@ -462,8 +463,8 @@ function OwnAiExport() {
       <p className="faint" style={{ marginBottom: 10 }}>
         Nur für dich: deine ganze Bibliothek als Text – unabhängig von den Freigaben oben. Mit Fortschritt je
         Staffel (was noch offen ist), Extras und Teilen mit ihren Bewertungen, Start- und Abschlussdatum,
-        Bewertungstext, Wartegrund, Meilensteinen, Routen, Abschlusszielen und Checklisten. Wird nirgends
-        hochgeladen – du fügst ihn selbst in ChatGPT, Claude oder Gemini ein.
+        Bewertungstext, Wartegrund, Meilensteinen, Routen, Abschlusszielen, Checklisten und allen Sammlungen.
+        Nichts wird gekürzt und nichts hochgeladen – du fügst den Text selbst in ChatGPT, Claude oder Gemini ein.
       </p>
       <div className="stack" style={{ gap: 8, marginBottom: 12 }}>
         <Switch checked={notes} onChange={setNotes} label="Private Notizen mitnehmen" />

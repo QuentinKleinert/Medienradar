@@ -20,6 +20,7 @@ import { searchTmdb } from '../lib/api/tmdb'
 import { searchShows } from '../lib/api/tvmaze'
 import { titleKeys, titleMatch } from '../lib/searchRank'
 import { useAuth } from '../lib/auth'
+import { rankNumbers } from '../lib/collectionText'
 import {
   isStrongToken,
   newShareToken,
@@ -38,7 +39,9 @@ import type {
 } from '../lib/types'
 import { COLLECTION_KIND_LABEL, MEDIA_TYPE_LABEL, VISIBILITY_HINT, VISIBILITY_LABEL } from '../lib/types'
 import { copyText, normTitle, safePrompt, seriesKindLabel, uid } from '../lib/utils'
-import { Cover, Empty, Icon, Modal } from '../components/ui'
+import CollectionItemEditor from '../components/CollectionItemEditor'
+import { ItemNotes } from '../components/SnapshotBody'
+import { AutoTextarea, Cover, Empty, Icon, Modal } from '../components/ui'
 
 export default function CollectionDetail() {
   const { id } = useParams()
@@ -51,11 +54,13 @@ export default function CollectionDetail() {
   const [showAdd, setShowAdd] = useState(false)
   const [selectedItem, setSelectedItem] = useState<string | null>(null)
   const [fillingImages, setFillingImages] = useState(false)
+  const [editId, setEditId] = useState<string | null>(null)
 
   if (!collection) {
     return <Empty title="Sammlung nicht gefunden">Vielleicht liegt sie im Papierkorb.</Empty>
   }
   const c = collection
+  const editItem = c.items.find((i) => i.id === editId)
 
   function patch(fn: (c: Collection) => Collection) {
     updateCollection(c.id, fn)
@@ -72,14 +77,15 @@ export default function CollectionDetail() {
     try {
       for (const item of c.items) {
         if (item.image || (item.refType !== 'figur' && item.refType !== 'person')) continue
-        const name = item.label.replace(/\s*\([^)]*\)\s*/g, ' ').trim()
+        const { label, sublabel } = item.original ?? item
+        const name = label.replace(/\s*\([^)]*\)\s*/g, ' ').trim()
         try {
           const hits =
             item.refType === 'figur'
               ? await searchAniListCharacters(name)
               : await searchAniListStaff(name)
           // Bei Charakteren bevorzugt den Treffer aus dem genannten Werk nehmen
-          const hint = (item.sublabel ?? '').toLowerCase()
+          const hint = (sublabel ?? '').toLowerCase()
           const best =
             hits.find((h) => h.image && hint && (h.about ?? '').toLowerCase().includes(hint)) ??
             hits.find((h) => h.image)
@@ -133,7 +139,7 @@ export default function CollectionDetail() {
             onChange={(e) => patch((x) => ({ ...x, title: e.target.value }))}
             aria-label="Titel der Sammlung"
           />
-          <textarea
+          <AutoTextarea
             className="textarea"
             style={{ background: 'transparent', border: 'none', padding: 0, minHeight: 24, color: 'var(--text-dim)' }}
             placeholder="Beschreibung hinzufügen …"
@@ -169,10 +175,12 @@ export default function CollectionDetail() {
       </div>
 
       {c.kind === 'tierlist' && (
-        <TierEditor c={c} patch={patch} selected={selectedItem} setSelected={setSelectedItem} />
+        <TierEditor c={c} patch={patch} selected={selectedItem} setSelected={setSelectedItem} onEdit={setEditId} />
       )}
-      {c.kind === 'ranking' && <RankingEditor c={c} patch={patch} />}
-      {c.kind === 'stack' && <StackEditor c={c} patch={patch} />}
+      {c.kind === 'ranking' && <RankingEditor c={c} patch={patch} onEdit={setEditId} />}
+      {c.kind === 'stack' && <StackEditor c={c} patch={patch} onEdit={setEditId} />}
+
+      {editItem && <CollectionItemEditor key={editItem.id} c={c} item={editItem} patch={patch} onClose={() => setEditId(null)} />}
 
       {showAdd && <AddItemsModal c={c} patch={patch} onClose={() => setShowAdd(false)} />}
     </>
@@ -362,11 +370,13 @@ function TierEditor({
   patch,
   selected,
   setSelected,
+  onEdit,
 }: {
   c: Collection
   patch: (fn: (c: Collection) => Collection) => void
   selected: string | null
   setSelected: (id: string | null) => void
+  onEdit: (id: string) => void
 }) {
   const [dragOver, setDragOver] = useState<string | null>(null)
   const works = useStore((s) => s.works)
@@ -392,6 +402,7 @@ function TierEditor({
   }
 
   function onKeyDown(e: React.KeyboardEvent, item: CollectionItem) {
+    if (e.target !== e.currentTarget) return // Stift im Chip
     const tierOrder: (string | null)[] = [...c.tiers.map((t) => t.id), null]
     const currentTierIdx = tierOrder.indexOf(item.tierId ?? null)
     if (e.key === 'ArrowUp' && currentTierIdx > 0) {
@@ -409,6 +420,9 @@ function TierEditor({
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault()
       patch((x) => ({ ...x, items: x.items.filter((i) => i.id !== item.id) }))
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      onEdit(item.id)
     }
   }
 
@@ -422,7 +436,7 @@ function TierEditor({
         draggable
         tabIndex={0}
         role="button"
-        aria-label={`${item.label} – mit Pfeiltasten verschieben, Entf entfernt`}
+        aria-label={`${item.label} – mit Pfeiltasten verschieben, Eingabe ändert, Entf entfernt`}
         onDragStart={(e) => {
           e.dataTransfer.setData('text/plain', item.id)
           e.dataTransfer.effectAllowed = 'move'
@@ -443,6 +457,17 @@ function TierEditor({
           {item.label}
           {item.sublabel && <small>{item.sublabel}</small>}
         </span>
+        <button
+          className="chip-edit"
+          aria-label={`${item.label} ändern`}
+          title="Name, Text darunter und Begründung ändern"
+          onClick={(e) => {
+            e.stopPropagation()
+            onEdit(item.id)
+          }}
+        >
+          <Icon name="pencil" size={12} />
+        </button>
       </div>
     )
   }
@@ -471,7 +496,8 @@ function TierEditor({
     <>
       <p className="faint" style={{ marginBottom: 14 }}>
         Ziehen mit der Maus oder per Tastatur: Chip fokussieren, Pfeiltasten ↑↓ wechseln
-        die Stufe, ←→ ändern die Reihenfolge, Entf entfernt den Eintrag.
+        die Stufe, ←→ ändern die Reihenfolge, Entf entfernt den Eintrag. Antippen zeigt den
+        Stift: damit änderst du Name, Text darunter, Begründung und Stufe.
       </p>
       {c.tiers.map((tier) => (
         <div key={tier.id} className="tier-row">
@@ -558,6 +584,7 @@ function TierEditor({
           {pool.map(renderChip)}
         </div>
       </div>
+      <ItemNotes items={[...c.tiers.flatMap((t) => c.items.filter((i) => i.tierId === t.id).sort((a, b) => a.position - b.position)), ...pool]} />
     </>
   )
 }
@@ -567,22 +594,15 @@ function TierEditor({
 function RankingEditor({
   c,
   patch,
+  onEdit,
 }: {
   c: Collection
   patch: (fn: (c: Collection) => Collection) => void
+  onEdit: (id: string) => void
 }) {
   const sorted = useMemo(() => [...c.items].sort((a, b) => a.position - b.position), [c.items])
 
-  // Platznummern unter Berücksichtigung gleicher Plätze
-  const ranks = useMemo(() => {
-    const out: number[] = []
-    let rank = 0
-    sorted.forEach((item, i) => {
-      if (i === 0 || !item.tiedWithPrev) rank = i + 1
-      out.push(rank)
-    })
-    return out
-  }, [sorted])
+  const ranks = useMemo(() => rankNumbers(sorted), [sorted])
 
   function move(idx: number, dir: -1 | 1) {
     patch((x) => {
@@ -705,6 +725,9 @@ function RankingEditor({
                 <button className="btn xs" disabled={i === sorted.length - 1} aria-label="Nach unten" onClick={() => move(i, 1)}>
                   <Icon name="down" size={12} />
                 </button>
+                <button className="btn xs" aria-label={`${item.label} ändern`} title="Name und Text darunter ändern" onClick={() => onEdit(item.id)}>
+                  <Icon name="pencil" size={12} />
+                </button>
                 <button
                   className="btn ghost xs"
                   aria-label="Entfernen"
@@ -715,7 +738,7 @@ function RankingEditor({
               </div>
             </div>
             {item.sublabel && <div className="faint">{item.sublabel}</div>}
-            <input
+            <AutoTextarea
               className="input"
               style={{ marginTop: 7, fontSize: 13 }}
               placeholder="Begründung für diesen Platz (optional)"
@@ -741,16 +764,19 @@ function RankingEditor({
 function StackEditor({
   c,
   patch,
+  onEdit,
 }: {
   c: Collection
   patch: (fn: (c: Collection) => Collection) => void
+  onEdit: (id: string) => void
 }) {
   const sorted = [...c.items].sort((a, b) => a.position - b.position)
   return (
     <>
       <p className="faint" style={{ marginBottom: 14 }}>
         Ein Stack bündelt Werke nach Thema oder Stimmung – er darf Anime, Spiele, Filme
-        und Bücher mischen und braucht keine Wertung.
+        und Bücher mischen und braucht keine Wertung. Der Stift ändert Name, Text darunter
+        und Anmerkung eines Eintrags.
       </p>
       {sorted.length === 0 && <Empty title="Noch leer">Füge Einträge über den Button oben hinzu.</Empty>}
       <div className="grid tiles-auto">
@@ -766,15 +792,26 @@ function StackEditor({
                 ) : (
                   <strong>{item.label}</strong>
                 )}
-                <button
-                  className="btn ghost xs"
-                  aria-label="Entfernen"
-                  onClick={() => patch((x) => ({ ...x, items: x.items.filter((it) => it.id !== item.id) }))}
-                >
-                  <Icon name="x" size={12} />
-                </button>
+                <span className="row" style={{ gap: 2, flexWrap: 'nowrap', flexShrink: 0 }}>
+                  <button
+                    className="btn ghost xs"
+                    aria-label={`${item.label} ändern`}
+                    title="Name, Text darunter und Anmerkung ändern"
+                    onClick={() => onEdit(item.id)}
+                  >
+                    <Icon name="pencil" size={12} />
+                  </button>
+                  <button
+                    className="btn ghost xs"
+                    aria-label="Entfernen"
+                    onClick={() => patch((x) => ({ ...x, items: x.items.filter((it) => it.id !== item.id) }))}
+                  >
+                    <Icon name="x" size={12} />
+                  </button>
+                </span>
               </div>
               {item.sublabel && <div className="faint" style={{ marginTop: 4 }}>{item.sublabel}</div>}
+              {item.reason && <p className="muted item-reason">{item.reason}</p>}
             </div>
           </div>
         ))}
@@ -804,12 +841,15 @@ interface Pick {
 // Schon in der Sammlung? Gleichnamige Figuren aus verschiedenen Werken
 // (Joker aus Batman ↔ Persona 5) sind verschiedene Einträge
 function hasItem(c: Collection, refType: CollectionRefType, label: string, sublabel?: string, image?: string): boolean {
-  return c.items.some(
-    (i) =>
+  return c.items.some((i) => {
+    // Selbst geänderte Einträge an ihren Angaben aus der Suche erkennen
+    const from = i.original ?? i
+    return (
       i.refType === refType &&
-      i.label === label &&
-      (refType !== 'figur' || !i.sublabel || !sublabel || i.sublabel === sublabel || (!!image && i.image === image)),
-  )
+      from.label === label &&
+      (refType !== 'figur' || !from.sublabel || !sublabel || from.sublabel === sublabel || (!!image && i.image === image))
+    )
+  })
 }
 
 function AddItemsModal({

@@ -1,6 +1,7 @@
 // Schreibgeschützte Darstellung einer geteilten Sammlung (Tierliste,
 // Ranking oder Stack) aus ihrem Schnappschuss.
 
+import { rankNumbers } from '../lib/collectionText'
 import type { SharedItem, SharedSnapshot } from '../lib/sharing'
 import { Cover, Empty } from './ui'
 
@@ -12,16 +13,30 @@ function ItemThumb({ item }: { item: SharedItem }) {
   return <Cover title={item.label} size="sm" />
 }
 
+// Begründungen einer Tierliste: In den Chips ist kein Platz, deshalb darunter
+export function ItemNotes({ items }: { items: Pick<SharedItem, 'id' | 'label' | 'sublabel' | 'reason'>[] }) {
+  const list = items.filter((i) => i.reason?.trim())
+  if (!list.length) return null
+  return (
+    <section style={{ marginTop: 20 }}>
+      <h3 style={{ marginBottom: 8 }}>Begründungen</h3>
+      <div className="stack" style={{ gap: 10 }}>
+        {list.map((i) => (
+          <div key={i.id}>
+            <strong>{i.label}</strong>
+            {i.sublabel && <span className="faint"> · {i.sublabel}</span>}
+            <p className="muted item-reason">{i.reason}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 export default function SnapshotBody({ snap }: { snap: SharedSnapshot }) {
   const sorted = [...snap.items].sort((a, b) => a.position - b.position)
 
-  // Platznummern für Rankings (gleiche Plätze berücksichtigen)
-  const ranks: number[] = []
-  let rank = 0
-  sorted.forEach((item, i) => {
-    if (i === 0 || !item.tiedWithPrev) rank = i + 1
-    ranks.push(rank)
-  })
+  const ranks = rankNumbers(sorted)
 
   if (sorted.length === 0) return <Empty title="Diese Sammlung ist noch leer" />
 
@@ -64,6 +79,7 @@ export default function SnapshotBody({ snap }: { snap: SharedSnapshot }) {
               werden hier nicht gezeigt.
             </p>
           )}
+          <ItemNotes items={snap.tiers.flatMap((t) => sorted.filter((i) => i.tierId === t.id))} />
         </>
       )}
 
@@ -75,7 +91,7 @@ export default function SnapshotBody({ snap }: { snap: SharedSnapshot }) {
             <div style={{ flex: 1, minWidth: 0 }}>
               <strong>{item.label}</strong>
               {item.sublabel && <div className="faint">{item.sublabel}</div>}
-              {item.reason && <p className="muted" style={{ marginTop: 5 }}>{item.reason}</p>}
+              {item.reason && <p className="muted item-reason">{item.reason}</p>}
             </div>
           </div>
         ))}
@@ -88,6 +104,7 @@ export default function SnapshotBody({ snap }: { snap: SharedSnapshot }) {
               <div style={{ minWidth: 0 }}>
                 <strong>{item.label}</strong>
                 {item.sublabel && <div className="faint" style={{ marginTop: 4 }}>{item.sublabel}</div>}
+                {item.reason && <p className="muted item-reason">{item.reason}</p>}
               </div>
             </div>
           ))}

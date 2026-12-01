@@ -597,7 +597,7 @@ export default function ProfileView({
 
       {open && (
         <Modal title={open.title} onClose={() => setOpen(null)} wide>
-          {open.description && <p className="muted" style={{ marginBottom: 14 }}>{open.description}</p>}
+          {open.description && <p className="muted" style={{ marginBottom: 14, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{open.description}</p>}
           <SnapshotBody snap={open} />
           {onCopyCollection && (
             <div className="row" style={{ justifyContent: 'flex-end', marginTop: 14 }}>

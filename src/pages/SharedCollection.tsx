@@ -104,7 +104,7 @@ export default function SharedCollection() {
             </span>
           </div>
           <h1 style={{ marginTop: 8 }}>{snap.title}</h1>
-          {snap.description && <p className="sub">{snap.description}</p>}
+          {snap.description && <p className="sub" style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{snap.description}</p>}
         </div>
         {!isPreview && (
           <button className="btn primary" onClick={copyToMine}>

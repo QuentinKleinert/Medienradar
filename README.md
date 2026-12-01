@@ -451,6 +451,13 @@ Open Library, Wikidata, E-Mail/Passwort-Login.
   (im Profil für bestätigte Freunde, ohne Link), *Per Link* (eigener Link) oder
   *Öffentlich* (eigener Link und im Profil für alle). Links sind widerrufbar,
   geteilte Sammlungen kopierbar.
+- **Einträge einer Sammlung ändern** (`CollectionItemEditor.tsx`) – der Stift am Eintrag ändert
+  Name, Text darunter („Batman Begins“ → „gesamte Batman-Trilogie“) und eine Begründung, in
+  Tierlisten auch die Stufe. Bei Figuren schlägt das Fenster passende Werke aus der eigenen
+  Bibliothek vor (Reihe des Werks, ähnlich benannte wie „Persona 5 Royal“). Die Angaben aus der
+  Suche bleiben in `original`: zum Zurücksetzen und damit die Suche den Eintrag als „Drin“
+  erkennt. Begründungen stehen im Ranking und Stack beim Eintrag, bei Tierlisten darunter; auch
+  in geteilten Sammlungen. Beschreibung und Begründung wachsen mit dem Text (`AutoTextarea`).
 - **Universen** – ein Universum eingeben (oder ein beliebtes wählen); die KI stellt
   Werke und Reihenfolgen zusammen (Veröffentlichung, Chronologie, Einstieg). Jeder
   Titel wird danach in den Katalogquellen nachgeschlagen; nicht Gefundenes bleibt
@@ -543,8 +550,11 @@ Open Library, Wikidata, E-Mail/Passwort-Login.
   angehängte Filme/OVAs (gesehen, geplant, bewertet), Teile und Ableger mit eigenem
   Stand, Seite/Band, Routen, Meilensteine, Abschlussziel mit Checkliste,
   Wiedereinstieg, Spoiler-Wissensstand, bewusst weggelassene Filme, Tags; dazu alle
-  Sammlungen. Private Notizen und Tagebuch nur per Schalter.
-- **Profil-Text für KI** (geteilt) – enthält jetzt zusätzlich Start-/Abschlussdatum (wenn
+  Sammlungen. Private Notizen und Tagebuch nur per Schalter. Texte werden nicht gekürzt.
+  Sammlungen schreibt `src/lib/collectionText.ts` für beide KI-Texte gleich: ganze Beschreibung,
+  Text unter dem Eintrag und Begründung; hier zusätzlich, was noch nicht eingeordnet ist.
+- **Profil-Text für KI** (geteilt, „Text-Link kopieren“ / „Als Text kopieren“) – nur das
+  Freigegebene; der Link bleibt von selbst aktuell. Er enthält auch Start-/Abschlussdatum (wenn
   freigegeben) und bei freigegebenen Details die Teile einer Reihe mit Status und
   Bewertung, Routen, Meilensteine und das Abschlussziel mit Checkliste; das
   Detailfenster im Profil zeigt Routen, Meilensteine und Ziel ebenfalls.
